@@ -2,7 +2,7 @@
 
 **把专辑封面铺满整块屏幕的本地音乐播放器。** 没有歌单，没有随机播放，只有一张专辑接着一张专辑，从头听到尾。
 
-支持 Windows 与 Android。界面与实现由 Claude 协作完成。
+Windows 与 Android 都有能直接双击运行的包。界面与实现由 Claude 协作完成。
 
 ![专辑墙首页](docs/screenshot-wall.png)
 
@@ -24,18 +24,24 @@
   <img src="docs/screenshot-android.jpg" width="360" alt="Android 播放页">
 </p>
 
-## 双平台
+## 三个入口
 
 | 平台 | 形态 | 文件 |
 | --- | --- | --- |
-| Windows / 桌面 | 单文件网页版，双击用浏览器打开即可 | [`index.html`](index.html) |
+| Windows | 100 KB 的单文件 exe，双击即用，界面交给系统里的浏览器渲染 | [`windows/AlbumWall-1.1.exe`](windows/AlbumWall-1.1.exe) |
+| 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面 | [`index.html`](index.html) |
 | Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，v1.1） | [`android/AlbumWall-1.1.apk`](android/AlbumWall-1.1.apk) |
+
+三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
 ## 怎么用
 
-1. **Windows**：下载 `index.html`，双击打开 → 右上角「导入文件夹」，选一个装满专辑的文件夹，或者直接把文件夹拖进窗口。
-2. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
-3. 什么都不导入也能玩：首次打开自带 8 张示例专辑（封面是代码画的，旋律是算出来的），用来先看效果。
+1. **Windows**：下载 `windows/AlbumWall-1.1.exe`，双击运行。
+2. **网页版 / 其他系统**：下载 `index.html`，双击用浏览器打开。
+3. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
+4. 打开后右上角「导入文件夹」，选一个装满专辑的文件夹，或者直接把文件夹拖进窗口。
+
+什么都不导入也能玩：首次打开自带 8 张示例专辑（封面是代码画的，旋律是算出来的），用来先看效果。
 
 ### 操作
 
@@ -72,13 +78,15 @@
 ## 已知问题
 
 - **安卓后台播放偶发卡顿**，还没定位到根因。前台服务和 WakeLock 都在，怀疑是 WebView 里 `<audio>` 在息屏或切后台时被系统节流。仓库里放了从 APK 提取的 [`android/assets/index.html`](android/assets/index.html)，界面逻辑可以直接改了再装回去调试；壳工程暂未开源。
+- **exe 把内置页面释放到临时目录再打开**，所以它自己改不了界面：想换样式要改 `index.html`，或者重新打包一个 exe。
 - **网页版不保存导入的音乐**，每次打开都要重新选一次文件夹。浏览器的文件访问权限是会话级的，这是刻意的取舍：不落盘、不建索引、不写数据库。
 - **网页版的解码能力取决于浏览器**。mp3 / m4a / flac / wav 一般没问题，其他格式能不能放，看浏览器给不给面子。
 
 ## 目录
 
 ```
-index.html                    桌面 / 网页版，全部逻辑都在这一个文件里
+windows/AlbumWall-1.1.exe     Windows 可执行版（100 KB，内置页面）
+index.html                    同一套界面的源码，也是网页版
 android/AlbumWall-1.1.apk     安卓安装包
 android/assets/index.html     从 APK 提取的安卓端页面（原生桥接参考）
 docs/                         截图
