@@ -30,7 +30,7 @@ Windows 与 Android 都有能直接双击运行的包。界面与实现由 Claud
 | --- | --- | --- |
 | Windows | 100 KB 的单文件 exe，双击即用，界面交给系统里的浏览器渲染 | [`windows/AlbumWall-1.1.exe`](windows/AlbumWall-1.1.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面 | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，v1.1） | [`android/AlbumWall-1.1.apk`](android/AlbumWall-1.1.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，本地播放优化版） | [`android/AlbumWall-1.1.1.apk`](android/AlbumWall-1.1.1.apk) |
 
 三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
@@ -77,8 +77,8 @@ Windows 与 Android 都有能直接双击运行的包。界面与实现由 Claud
 
 ## 已知问题
 
-- **安卓后台播放偶发卡顿**，还没定位到根因。前台服务和 WakeLock 都在，怀疑是 WebView 里 `<audio>` 在息屏或切后台时被系统节流。仓库里放了从 APK 提取的 [`android/assets/index.html`](android/assets/index.html)，界面逻辑可以直接改了再装回去调试；壳工程暂未开源。
-- **exe 把内置页面释放到临时目录再打开**，所以它自己改不了界面：想换样式要改 `index.html`，或者重新打包一个 exe。
+- **安卓后台播放偶发卡顿**：v1.1.1 换了播放路径（下面的更新记录里有细节），能压住大部分怀疑来自 Web Audio 与逐帧动画的卡顿，但不保证在所有机型上都消失。仓库里放了从 APK 提取的 [`android/assets/index.html`](android/assets/index.html)，界面逻辑可以直接改了再装回去调试；壳工程暂未开源。
+- **exe 把内置页面释放到临时目录再打开**，所以它自己改不了界面：想换样式要改 `index.html`，或者重新打包一个 exe。它内置的是 v1.1 那版页面，这次安卓端的播放优化没有重新打进 exe。
 - **网页版不保存导入的音乐**，每次打开都要重新选一次文件夹。浏览器的文件访问权限是会话级的，这是刻意的取舍：不落盘、不建索引、不写数据库。
 - **网页版的解码能力取决于浏览器**。mp3 / m4a / flac / wav 一般没问题，其他格式能不能放，看浏览器给不给面子。
 
@@ -87,10 +87,26 @@ Windows 与 Android 都有能直接双击运行的包。界面与实现由 Claud
 ```
 windows/AlbumWall-1.1.exe     Windows 可执行版（100 KB，内置页面）
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.1.apk     安卓安装包
+android/AlbumWall-1.1.1.apk   安卓安装包（本地播放优化版）
 android/assets/index.html     从 APK 提取的安卓端页面（原生桥接参考）
 docs/                         截图
 ```
+
+## 更新记录
+
+**2026-12-08 · 安卓 v1.1.1（本地播放优化）**
+
+壳没动，只换了包里的页面。针对后台播放和滑动卡顿做了这些：
+
+- **绕开 Web Audio**：安卓下不再给 `<audio>` 套 `createMediaElementSource`，声音直接由媒体元素出，避免息屏/切后台时音频线程被节流
+- **播放不再延迟 140 ms**：打开专辑时直接 `play()`，出错统一走一次 `playAudio()`
+- **后台停动画**：`visibilitychange` 时取消 `requestAnimationFrame`，回到前台再恢复，并补一次进度与歌词
+- **出错自愈**：`error` 事件里重载一次并跳回原进度；通知栏进度每 5 秒用 `timeupdate` 校正一次
+- **列表虚拟化**：专辑列表和曲目列表加了 `content-visibility: auto`
+- **封面墙省算力**：位置改成预测量（`offsetLeft` + `scrollLeft`），只更新视野附近的卡片，不再每帧对每张卡调 `getBoundingClientRect`
+- **兜底**：时长预读加 4 秒超时，扫描本地音乐加 25 秒超时提示
+
+**2026-12-08 · v1.1**：首个公开版本，Windows exe + 网页版 + 安卓 APK。
 
 ## 自己改
 
