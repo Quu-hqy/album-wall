@@ -28,7 +28,9 @@
 :root.skipped { --t0: 0s; }
 html, body { height: 100%; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font); overflow-x: hidden; -webkit-font-smoothing: antialiased; }
-button { font: inherit; color: inherit; }
+button { font: inherit; color: inherit; touch-action: manipulation; }
+.row { content-visibility: auto; contain-intrinsic-size: 83px; }
+.tr { content-visibility: auto; contain-intrinsic-size: 56px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 button:focus-visible, label:focus-within, input:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
 
@@ -596,22 +598,32 @@ button:focus-visible, label:focus-within, input:focus-visible { outline: 2px sol
       b.addEventListener('click', function () { if (i === active) openPlayer(i, 0, false); else scrollToIdx(i, 'smooth'); });
       rail.appendChild(b); items.push(b);
     });
-    active = -1; scrollToIdx(0, 'instant'); layout();
+    active = -1; measureRail(); scrollToIdx(0, 'instant'); layout();
   }
   function scrollToIdx(i, behavior) {
     var b = items[i]; if (!b) return;
     var left = b.offsetLeft - (rail.clientWidth - b.offsetWidth) / 2;
     if (behavior === 'instant') rail.scrollLeft = left; else rail.scrollTo({ left: left, behavior: behavior });
   }
+  var itemMetrics = [];
+  function measureRail() {
+    itemMetrics = items.map(function (b) {
+      return { cx: b.offsetLeft + b.offsetWidth / 2, w: b.offsetWidth || 1 };
+    });
+  }
   function layout() {
     if (!items.length) return;
-    var R = rail.getBoundingClientRect(), cx = R.left + R.width / 2, best = 0, bd = 1e9;
-    items.forEach(function (b, i) {
-      var r = b.getBoundingClientRect(), d = (r.left + r.width / 2 - cx) / r.width, ad = Math.abs(d), k = Math.min(ad, 2), art = b.firstChild;
+    if (itemMetrics.length !== items.length) measureRail();
+    var cx = rail.scrollLeft + rail.clientWidth / 2, best = 0, bd = 1e9;
+    for (var i = 0; i < items.length; i++) {
+      var m = itemMetrics[i], d = (m.cx - cx) / m.w, ad = Math.abs(d);
       if (ad < bd) { bd = ad; best = i; }
-      art.style.transform = 'scale(' + (1 - k * .16) + ')';
-      art.style.opacity = String(1 - k * .34);
-    });
+      if (ad <= 3.2) {
+        var k = Math.min(ad, 2), art = items[i].firstChild;
+        art.style.transform = 'scale(' + (1 - k * .16) + ')';
+        art.style.opacity = String(1 - k * .34);
+      }
+    }
     if (best !== active) setActive(best);
   }
   function albumSub(al) { return (al.artist ? al.artist + ' · ' : '') + al.tracks.length + ' 首'; }
@@ -630,7 +642,7 @@ button:focus-visible, label:focus-within, input:focus-visible { outline: 2px sol
   }
   var tick = false;
   rail.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(function () { tick = false; layout(); }); } }, { passive: true });
-  addEventListener('resize', function () { layout(); if (albums[active]) headText(albums[active]); });
+  addEventListener('resize', function () { measureRail(); layout(); if (albums[active]) headText(albums[active]); });
   $('#prev').addEventListener('click', function () { scrollToIdx(Math.max(0, active - 1), 'smooth'); });
   $('#next').addEventListener('click', function () { scrollToIdx(Math.min(albums.length - 1, active + 1), 'smooth'); });
   $('#playBtn').addEventListener('click', function () { openPlayer(active, 0, true); });
@@ -672,6 +684,8 @@ button:focus-visible, label:focus-within, input:focus-visible { outline: 2px sol
   /* ---------- 音频与光晕 ---------- */
   var actx = null, analyser = null, freq = null, raf = 0, halo = $('#halo');
   function initAudio() {
+    /* 安卓 WebView 壳下跳过 createMediaElementSource，避免息屏/后台时 Web Audio 线程被节流导致卡顿 */
+    if (window.LocalMusic) { actx = false; analyser = null; player.classList.add('nolevel'); return; }
     if (actx !== null) { if (actx && actx.state === 'suspended') actx.resume(); return; }
     try {
       actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -802,8 +816,13 @@ button:focus-visible, label:focus-within, input:focus-visible { outline: 2px sol
     requestAnimationFrame(function () { player.classList.add('open'); });
     art.style.visibility = 'hidden';
     pcover.animate([{ transform: flyTransform(from, to) }, { transform: 'none' }], { duration: reduce ? 1 : 1100, easing: EASE });
-    if (autoplay) initAudio();
-    setTimeout(function () { ensureSrc(); if (autoplay) audio.play().catch(function () {}); }, 140);
+    if (autoplay) {
+      initAudio();
+      ensureSrc();
+      playAudio();
+    } else {
+      ensureSrc();
+    }
   }
   function closePlayer() {
     if (!player.classList.contains('show')) return;
@@ -816,23 +835,50 @@ button:focus-visible, label:focus-within, input:focus-visible { outline: 2px sol
     var an = pcover.animate([{ transform: 'none' }, { transform: flyTransform(to, from) }], { duration: reduce ? 1 : 750, easing: EASE, fill: 'forwards' });
     an.onfinish = function () { player.classList.remove('show'); art.style.visibility = ''; an.cancel(); };
   }
+  var retryKey = '';
+  function playAudio() {
+    var p = audio.play();
+    if (p && p.catch) p.catch(function () { setTimeout(playerState, 0); });
+  }
   function go(n, auto) {
     var len = albums[ai].tracks.length;
     ti = (n + len) % len;
+    retryKey = '';
     fillPlayer();
     audio.pause(); ensureSrc();
-    if (auto) audio.play().catch(function () {});
+    if (auto) playAudio();
   }
-  function toggle() { initAudio(); ensureSrc(); if (audio.paused) audio.play().catch(function () {}); else audio.pause(); }
+  function toggle() { initAudio(); ensureSrc(); if (audio.paused) playAudio(); else audio.pause(); }
   function prevTrack() { if (audio.currentTime > 3) { audio.currentTime = 0; updateLyr(true); } else go(ti - 1, !audio.paused); }
   $('#close').addEventListener('click', closePlayer);
   $('#play').addEventListener('click', toggle);
   $('#pNext').addEventListener('click', function () { go(ti + 1, !audio.paused); });
   $('#pPrev').addEventListener('click', prevTrack);
-  audio.addEventListener('play', function () { player.classList.add('playing'); cancelAnimationFrame(raf); loop(); });
-  audio.addEventListener('pause', function () { player.classList.remove('playing'); halo.style.setProperty('--lvl', 0); });
+  audio.addEventListener('play', function () { player.classList.add('playing'); cancelAnimationFrame(raf); if (!document.hidden) loop(); });
+  audio.addEventListener('pause', function () { player.classList.remove('playing'); cancelAnimationFrame(raf); halo.style.setProperty('--lvl', 0); });
   audio.addEventListener('ended', function () {
     if (ti < albums[ai].tracks.length - 1) go(ti + 1, true); else go(0, false);
+  });
+  audio.addEventListener('error', function () {
+    var k = ai + ':' + ti;
+    if (audio.src && retryKey !== k) {
+      retryKey = k;
+      var curT = audio.currentTime || 0;
+      try { audio.load(); if (curT > 0) audio.currentTime = curT; playAudio(); return; } catch (e) {}
+    }
+    player.classList.remove('playing');
+    setTimeout(playerState, 0);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      cancelAnimationFrame(raf);
+      playerState();
+    } else {
+      syncSeek();
+      updateLyr(true);
+      playerState();
+      if (!audio.paused) { cancelAnimationFrame(raf); loop(); }
+    }
   });
   audio.addEventListener('seeked', function () { updateLyr(false); });
   audio.addEventListener('loadedmetadata', function () { if (isFinite(audio.duration) && audio.duration > 0) { var t = curTrack(); if (!t.dur) { t.dur = audio.duration; refreshDurations(); } } });
@@ -1047,8 +1093,8 @@ button:focus-visible, label:focus-within, input:focus-visible { outline: 2px sol
       while (running < 3 && i < list.length && g === gen) {
         (function (t) {
           running++;
-          var a = new Audio(), fin = false;
-          var end = function () { if (fin) return; fin = true; running--; a.removeAttribute('src'); try { a.load(); } catch (e) {} pump(); };
+          var a = new Audio(), fin = false, tm = setTimeout(function () { end(); }, 4000);
+          var end = function () { if (fin) return; fin = true; clearTimeout(tm); running--; a.removeAttribute('src'); try { a.load(); } catch (e) {} pump(); };
           a.preload = 'metadata';
           a.onloadedmetadata = function () { if (isFinite(a.duration)) { t.dur = a.duration; refreshDurations(); } end(); };
           a.onerror = end;
@@ -1157,14 +1203,19 @@ button:focus-visible, label:focus-within, input:focus-visible { outline: 2px sol
       }));
     } catch (e) { }
   }
+  var lastStateSync = 0;
   ['play', 'pause', 'ended', 'seeked', 'loadedmetadata', 'durationchange'].forEach(function (n) {
-    audio.addEventListener(n, function () { setTimeout(playerState, 0); });
+    audio.addEventListener(n, function () { lastStateSync = Date.now(); setTimeout(playerState, 0); });
+  });
+  audio.addEventListener('timeupdate', function () {
+    var now = Date.now();
+    if (!audio.paused && now - lastStateSync >= 5000) { lastStateSync = now; playerState(); }
   });
   /* 通知栏按钮回到页面执行 */
   window.__playerCmd = function (c) {
     if (c === 'play') {
       if (!player.classList.contains('show')) openPlayer(ai, ti, true);
-      else { initAudio(); ensureSrc(); if (audio.paused) audio.play().catch(function () { }); }
+      else { initAudio(); ensureSrc(); if (audio.paused) playAudio(); }
     } else if (c === 'pause') {
       if (!audio.paused) audio.pause();
     } else if (c === 'next') {
@@ -1191,9 +1242,16 @@ button:focus-visible, label:focus-within, input:focus-visible { outline: 2px sol
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) {
       sb.addEventListener(n, function () { clearTimeout(lpT); });
     });
+    var scanGuard = null;
+    var origScanDone = window.__localScanDone;
+    window.__localScanDone = function () { clearTimeout(scanGuard); origScanDone(); };
     sb.addEventListener('click', function () {
       if (lpDone) { lpDone = false; return; }
       sb.disabled = true; sb.textContent = '扫描中…';
+      clearTimeout(scanGuard);
+      scanGuard = setTimeout(function () {
+        if (sb.disabled) { window.__localScanDone(); toast('扫描超时，请重试或长按选择目录'); }
+      }, 25000);
       window.LocalMusic.scan();
     });
   }
