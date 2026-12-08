@@ -2,19 +2,21 @@
 
 **把专辑封面铺满整块屏幕的本地音乐播放器。** 没有歌单，没有随机播放，只有一张专辑接着一张专辑，从头听到尾。
 
-Windows 与 Android 都有能直接双击运行的包。界面与实现由 Claude 协作完成。
+**[▶ 在线体验（打开就能滑、能听，不用装东西）](https://quu-hqy.github.io/album-wall/)** · **[⬇ 下载 Windows exe / Android APK](https://github.com/Quu-hqy/album-wall/releases/latest)** · [English](README.en.md)
 
-![专辑墙首页](docs/screenshot-wall.png)
+![滑动封面墙、点开专辑、歌词与曲目](docs/demo.gif)
+
+上面这段动图里的 8 张专辑，封面是代码画的，旋律是代码算的：不导入任何文件，打开就有一个能滑、能播的专辑墙。
 
 ## 为什么会有这个东西
 
 用 PotPlayer 听本地音乐的时候，歌词和封面永远只是附属品：一个角落、一行小字、一张缩略图。可如果听的是专辑，封面和歌词本来就该是整块屏幕。
 
-于是有了这个播放器：超大专辑名、可以横着滑的封面墙、整屏大字歌词，剩下的全部留白。
+于是有了这个播放器：超大专辑名、可以横着滑的封面墙、整屏大字歌词，剩下的全部留白。界面与实现由 Claude 协作完成。
 
 ## 长什么样
 
-首页是一面封面墙，背后是从当前封面里取的平均色做的光晕，切专辑时整屏颜色跟着变。
+首页是一面封面墙，背后是从当前封面里取的平均色做的光晕，切专辑时整屏颜色跟着变。电脑上用滚轮一格一张，手机上左右滑。
 
 ![专辑列表](docs/screenshot-albums.png)
 
@@ -29,15 +31,17 @@ Windows 与 Android 都有能直接双击运行的包。界面与实现由 Claud
 | 平台 | 形态 | 文件 |
 | --- | --- | --- |
 | Windows | 100 KB 的单文件 exe，双击即用，界面交给系统里的浏览器渲染 | [`windows/AlbumWall-1.1.exe`](windows/AlbumWall-1.1.exe) |
-| 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面 | [`index.html`](index.html) |
+| 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
 | Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，本地播放优化版） | [`android/AlbumWall-1.1.1.apk`](android/AlbumWall-1.1.1.apk) |
 
 三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
+exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/latest) 里，点进去直接下载。
+
 ## 怎么用
 
-1. **Windows**：下载 `windows/AlbumWall-1.1.exe`，双击运行。
-2. **网页版 / 其他系统**：下载 `index.html`，双击用浏览器打开。
+1. **Windows**：下载 `AlbumWall-1.1.exe`，双击运行。
+2. **网页版 / 其他系统**：下载 `index.html` 双击用浏览器打开，或者直接开[线上版](https://quu-hqy.github.io/album-wall/)。
 3. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
 4. 打开后右上角「导入文件夹」，选一个装满专辑的文件夹，或者直接把文件夹拖进窗口。
 
@@ -89,10 +93,16 @@ windows/AlbumWall-1.1.exe     Windows 可执行版（100 KB，内置页面）
 index.html                    同一套界面的源码，也是网页版
 android/AlbumWall-1.1.1.apk   安卓安装包（本地播放优化版）
 android/assets/index.html     从 APK 提取的安卓端页面（原生桥接参考）
+docs/demo.gif                 顶部那段 10 秒演示动图
 docs/                         截图
 ```
 
 ## 更新记录
+
+**2026-12-08 · 文档与线上版**
+
+- 开启 GitHub Pages，`index.html` 直接在线可玩：<https://quu-hqy.github.io/album-wall/>
+- README 顶部加了 10 秒演示动图；补了一份[英文说明](README.en.md)
 
 **2026-12-08 · 安卓 v1.1.1（本地播放优化）**
 
