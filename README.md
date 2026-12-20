@@ -18,29 +18,31 @@
 
 首页是一面封面墙，背后是从当前封面里取的平均色做的光晕，切专辑时整屏颜色跟着变。电脑上用滚轮一格一张，手机上左右滑。
 
+![首页封面墙](docs/screenshot-wall.png)
+
 ![专辑列表](docs/screenshot-albums.png)
 
-点开封面后只剩一颗播放键和一条细线：封面上移、专辑名放大，右上角两个字切「词」和「曲目」，两者都是同样的大字排版。
+点开封面后只剩一颗播放键和一条细线：封面上移、专辑名放大，右上角两个字切「词」和「曲目」，两者都是同样的大字排版。播放键两边是圆形的上一首 / 下一首按钮。
 
 <p align="center">
-  <img src="docs/screenshot-android.jpg" width="360" alt="Android 播放页">
+  <img src="docs/screenshot-player.png" width="360" alt="播放页">
 </p>
 
 ## 三个入口
 
 | 平台 | 形态 | 文件 |
 | --- | --- | --- |
-| Windows | 100 KB 的单文件 exe，双击即用，界面交给系统里的浏览器渲染 | [`windows/AlbumWall-1.1.exe`](windows/AlbumWall-1.1.exe) |
+| Windows | 100 KB 的单文件 exe，双击即用，界面交给系统里的浏览器渲染 | [`windows/AlbumWall-1.2.exe`](windows/AlbumWall-1.2.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，本地播放优化版） | [`android/AlbumWall-1.1.1.apk`](android/AlbumWall-1.1.1.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，v1.2 重做播放页按键并针对 120Hz 高刷屏优化渲染） | [`android/AlbumWall-1.2.apk`](android/AlbumWall-1.2.apk) |
 
 三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
-exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/latest) 里，点进去直接下载。
+exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/latest) 里，点头像旁边的 `Download` 就能拿。
 
 ## 怎么用
 
-1. **Windows**：下载 `AlbumWall-1.1.exe`，双击运行。
+1. **Windows**：下载 `AlbumWall-1.2.exe`，双击运行。
 2. **网页版 / 其他系统**：下载 `index.html` 双击用浏览器打开，或者直接开[线上版](https://quu-hqy.github.io/album-wall/)。
 3. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
 4. 打开后右上角「导入文件夹」，选一个装满专辑的文件夹，或者直接把文件夹拖进窗口。
@@ -81,23 +83,36 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 
 ## 已知问题
 
-- **安卓后台播放偶发卡顿**：v1.1.1 换了播放路径（下面的更新记录里有细节），能压住大部分怀疑来自 Web Audio 与逐帧动画的卡顿，但不保证在所有机型上都消失。仓库里放了从 APK 提取的 [`android/assets/index.html`](android/assets/index.html)，界面逻辑可以直接改了再装回去调试；壳工程暂未开源。
-- **exe 把内置页面释放到临时目录再打开**，所以它自己改不了界面：想换样式要改 `index.html`，或者重新打包一个 exe。它内置的是 v1.1 那版页面，这次安卓端的播放优化没有重新打进 exe。
+- **安卓后台播放偶发卡顿**：v1.1.1 换了播放路径、v1.2 又做了一轮渲染减负（见更新记录），能压住大部分怀疑来自 Web Audio 与逐帧动画的卡顿，但不保证在所有机型上都消失。仓库里放了从 APK 提取的 [`android/assets/index.html`](android/assets/index.html)，界面逻辑可以直接改了再装回去调试；壳工程暂未开源。
+- **exe 把内置页面释放到临时目录再打开**，所以它自己改不了界面：想换样式要改 `index.html`，或者重新打包一个 exe。它内置的页面已经同步到 v1.2（和根目录的 `index.html` 是同一份）；但安卓端特有的 120Hz 渲染优化（交替光晕、高刷降频写入 DOM 等）只在 `android/assets/index.html` 里，不在 exe 里。
 - **网页版不保存导入的音乐**，每次打开都要重新选一次文件夹。浏览器的文件访问权限是会话级的，这是刻意的取舍：不落盘、不建索引、不写数据库。
 - **网页版的解码能力取决于浏览器**。mp3 / m4a / flac / wav 一般没问题，其他格式能不能放，看浏览器给不给面子。
 
 ## 目录
 
 ```
-windows/AlbumWall-1.1.exe     Windows 可执行版（100 KB，内置页面）
+windows/AlbumWall-1.2.exe     Windows 可执行版（100 KB，内置 v1.2 页面）
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.1.1.apk   安卓安装包（本地播放优化版）
-android/assets/index.html     从 APK 提取的安卓端页面（原生桥接参考）
+android/AlbumWall-1.2.apk     安卓安装包（120Hz 渲染优化版）
+android/assets/index.html     从 APK 提取的安卓端页面（含 120Hz 优化与原生桥接参考）
 docs/demo.gif                 顶部那段 10 秒演示动图
 docs/                         截图
 ```
 
 ## 更新记录
+
+**2026-12-20 · v1.2（播放页按键重做 + 安卓 120Hz 渲染优化）**
+
+首页和播放页的按钮统一换成胶囊 / 圆形样式，安卓端页面针对高刷屏做了一轮渲染减负：
+
+- **播放页按键重做**：播放键两侧的「上一首 / 下一首」从纯文字换成圆形图标按钮；「专辑列表」「导入文件夹」改成胶囊按钮，底部「或者选择多个文件」改成「选择多个文件」；隐藏滚动条（`overflow: hidden`），整页不再被拖出黑边
+- **字体**：桌面端字体栈改为 Inter / Segoe UI / 苹方 / 微软雅黑；安卓端把 Inter 四档字重（400 / 500 / 600 / 700）直接打进 APK，离线也不掉字
+- **光晕改双缓冲（仅安卓端）**：去掉根元素上 `--gr / --gg / --gb` 的 CSS 变量过渡（自定义属性变化会带动整屏重绘），改成 `.spot` 与 `.spot-alt` 两层光晕交替淡入，只动 `opacity`，走合成层
+- **去掉高开销滤镜（仅安卓端）**：光晕不再用 `filter: blur(34px)`，换成三层径向渐变；圆形按钮和 toast 去掉 `backdrop-filter`
+- **合成层与隔离（仅安卓端）**：封面、卡片、光晕加 `translateZ(0)`、`will-change`、`backface-visibility: hidden`，卡片再用 `contain: layout style paint` 隔离重排范围；专辑列表与曲目列表的行启用 `content-visibility: auto`
+- **少写 DOM（仅安卓端）**：封面墙按预测量位置只更新视野内的卡片、数值变了才写样式；进度条按千分位百分比和取整秒数变化才写；歌词同步在 `requestAnimationFrame` 里限制到约 30fps
+- **标签归并与曲目去重**：专辑名做归一化（统一引号、循环剥掉结尾的括号后缀），同一张专辑的不同写法合并成一组，组名取最短的原始标签；同名曲目若出现在另一个目录（迁移副本），只保留一条
+- **版本说明**：APK 的壳（`classes.dex` 与 `AndroidManifest.xml`）和 1.1.1 一致，包内 versionName 仍是 1.1，这次只换了 `assets/`（页面 + 4 个字体文件）；用文件名 `AlbumWall-1.2.apk` 和 tag `v1.2` 区分，直接覆盖安装即可，若系统提示版本冲突则先卸载旧版
 
 **2026-12-08 · 文档与线上版**
 

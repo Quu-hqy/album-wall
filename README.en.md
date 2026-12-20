@@ -48,10 +48,18 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.2
+
+- **Redesigned player controls.** Previous / next are now round icon buttons either side of the play button; the "album list" / "import folder" links and the bottom file picker are pill buttons; scrollbars are hidden.
+- **120 Hz rendering work (Android).** The ambient glow no longer animates CSS custom properties on the root element (which repainted the whole page); two stacked glow layers cross-fade on `opacity` instead. `filter: blur()` and `backdrop-filter` are gone, the cover wall only touches cards near the viewport, progress and lyric DOM writes are throttled (lyrics at ~30 fps), and long lists use `content-visibility: auto`.
+- **Bundled Inter webfont on Android.** Four weights (400 / 500 / 600 / 700) ship inside the APK, so there is no Google Fonts request and nothing to fall back on offline.
+- **Album normalisation and track de-duplication.** Album tags that differ only by a trailing bracket suffix (deluxe / remastered / bonus notes) merge into one album, titled with the shortest raw tag; duplicate copies of the same track in another folder are dropped.
+- The APK shell (`classes.dex` and manifest) is unchanged from 1.1.1 and still reports `versionName 1.1`; only `assets/` changed, so try installing it over the old build (if a ROM refuses a same-version update, uninstall the old one first). The file name `AlbumWall-1.2.apk` and tag `v1.2` identify this build.
+
 ## Known issues
 
-- **Occasional background-playback stutter on Android.** v1.1.1 reworked the playback path (skipping `createMediaElementSource`, pausing `requestAnimationFrame` when hidden, self-healing on `error`), which removes most of it, but it is not guaranteed on every device. The Android-side page is published as [`android/assets/index.html`](android/assets/index.html) so you can patch and rebuild; the shell project is not open-sourced yet.
-- **The Windows exe releases the embedded page to a temp folder**, so it can't be re-themed without repacking. It embeds the v1.1 page; the Android-side optimisation is not baked into it.
+- **Occasional background-playback stutter on Android.** v1.1.1 reworked the playback path (skipping `createMediaElementSource`, pausing `requestAnimationFrame` when hidden, self-healing on `error`) and v1.2 trims rendering work further, which removes most of it, but it is not guaranteed on every device. The Android-side page is published as [`android/assets/index.html`](android/assets/index.html) so you can patch and rebuild; the shell project is not open-sourced yet.
+- **The Windows exe releases the embedded page to a temp folder**, so it can't be re-themed without repacking. It embeds the v1.2 page (identical to `index.html`); the Android-only 120 Hz rendering work lives only in `android/assets/index.html`.
 - **The web version does not persist imported music** — browser file access is per-session by design: no index, no database, nothing written to disk.
 - **Codec support is the browser's.** mp3 / m4a / flac / wav are generally fine; anything else depends on the engine.
 
@@ -59,9 +67,9 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 
 ```
 index.html                    the whole player (web version, also served by GitHub Pages)
-windows/AlbumWall-1.1.exe     Windows launcher (100 KB, embeds the page)
-android/AlbumWall-1.1.1.apk   Android build (local playback optimised)
-android/assets/index.html     page extracted from the APK (native bridge reference)
+windows/AlbumWall-1.2.exe     Windows launcher (100 KB, embeds the v1.2 page)
+android/AlbumWall-1.2.apk     Android build (120 Hz rendering work)
+android/assets/index.html     page extracted from the APK (120 Hz work + native bridge reference)
 docs/demo.gif                 10-second demo
 docs/                         screenshots
 ```
