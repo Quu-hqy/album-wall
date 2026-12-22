@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | Windows | 100 KB 的单文件 exe，双击即用，界面交给系统里的浏览器渲染 | [`windows/AlbumWall-1.2.exe`](windows/AlbumWall-1.2.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，v1.2 重做播放页按键并针对 120Hz 高刷屏优化渲染） | [`android/AlbumWall-1.2.apk`](android/AlbumWall-1.2.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，120Hz 渲染优化 + 封面 / 通知栏信息优化） | [`android/AlbumWall-1.2.1.apk`](android/AlbumWall-1.2.1.apk) |
 
 三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
@@ -77,12 +77,13 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 - **歌词**：先找同名 `.lrc`，再退到标签里的内嵌歌词；支持多时间戳、`[offset:]` 和 `<mm:ss>` 行内时间
 - **光晕**：取封面平均色（带饱和度加权），写进 CSS 变量，切专辑时渐变过渡
 - **时长**：导入时用隐藏的 `audio` 并发预读 metadata，补齐列表里的时长
-- **安卓**：通过原生桥 `LocalMusic` 扫描系统媒体库、取封面主色，并把播放状态同步到通知栏与锁屏，通知栏按钮回落到页面执行
+- **安卓**：通过原生桥 `LocalMusic` 扫描系统媒体库、取封面主色，并把播放状态同步到通知栏与锁屏（副标题写成「艺人 - 专辑」，封面取当前专辑封面，加载失败会依次换同专辑其他封面再退回程序绘制），通知栏按钮回落到页面执行
 
 整个播放器是一个 HTML 文件：没有构建、没有依赖、没有框架。封面墙用 scroll-snap，打开动画用 Web Animations API，歌词同步在 `requestAnimationFrame` 里对 `currentTime` 做线性定位。
 
 ## 已知问题
 
+- **通知栏目前是原生三键（上一首 / 播放 / 下一首），还没有「词」和「✕」**：按钮数量与图标定义在原生 Java 层（`PlaybackService.java`，编进 `classes.dex`），只换网页资源加不出来。页面侧已经备好：仓库里的 [`android/assets/index.html`](android/assets/index.html) 额外支持 `window.__playerCmd('lyr')`（打开播放页并切到歌词，不打断正在进行的播放）和 `window.__playerCmd('close')`（收起播放页并暂停）；APK 里的页面是未加这两条指令的原始版本。下次本地编译安卓壳时：在 `PlaybackService.buildNotification()` 里补第 0 颗「词」（PendingIntent 发指令 `lyr` 给页面）和第 4 颗「✕」（`PendingIntent` 触发 `stopForeground(true); stopSelf()` 并给页面发 `close` 或 `pause`），`MediaSession` 的 `setShowActionsInCompactView(1, 2, 3)` 保持折叠态显示中间三颗，再把仓库版页面打进 APK 即可。
 - **安卓后台播放偶发卡顿**：v1.1.1 换了播放路径、v1.2 又做了一轮渲染减负（见更新记录），能压住大部分怀疑来自 Web Audio 与逐帧动画的卡顿，但不保证在所有机型上都消失。仓库里放了从 APK 提取的 [`android/assets/index.html`](android/assets/index.html)，界面逻辑可以直接改了再装回去调试；壳工程暂未开源。
 - **exe 把内置页面释放到临时目录再打开**，所以它自己改不了界面：想换样式要改 `index.html`，或者重新打包一个 exe。它内置的页面已经同步到 v1.2（和根目录的 `index.html` 是同一份）；但安卓端特有的 120Hz 渲染优化（交替光晕、高刷降频写入 DOM 等）只在 `android/assets/index.html` 里，不在 exe 里。
 - **网页版不保存导入的音乐**，每次打开都要重新选一次文件夹。浏览器的文件访问权限是会话级的，这是刻意的取舍：不落盘、不建索引、不写数据库。
@@ -93,13 +94,23 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 ```
 windows/AlbumWall-1.2.exe     Windows 可执行版（100 KB，内置 v1.2 页面）
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.2.apk     安卓安装包（120Hz 渲染优化版）
-android/assets/index.html     从 APK 提取的安卓端页面（含 120Hz 优化与原生桥接参考）
+android/AlbumWall-1.2.1.apk   安卓安装包（120Hz 渲染 + 封面 / 通知栏信息优化）
+android/assets/index.html     安卓端页面源文件（APK 内页面 + 预留的通知栏 lyr / close 指令）
 docs/demo.gif                 顶部那段 10 秒演示动图
 docs/                         截图
 ```
 
 ## 更新记录
+
+**2026-12-22 · 安卓 v1.2.1（封面回退与通知栏信息优化）**
+
+壳（`classes.dex`、`AndroidManifest.xml`）与 v1.2 一致，只换了 `assets/index.html`（84,338 → 87,284 字节）：
+
+- **封面多候选重试**：封面加载失败时，先依次尝试同一张专辑下其他曲目的不同封面 URL，全部失败才退回程序绘制的默认封面；换封面后同步刷新封面墙、专辑列表与播放页里的同一张专辑，避免封面空白或通知栏没图
+- **默认封面重画**：画布 640 → 480，去掉逐像素噪点、加三层同心「唱片纹理」；长标题自动折两行并缩字号，仍放不下加省略号，艺人名超宽自动截断
+- **通知栏 / 锁屏副标题**：`LocalMusic.state()` 的 `artist` 改成「艺人 - 专辑」（例如 `陶喆 - 陶喆同名专辑`），配合封面路径，通知栏显示专辑封面 + 歌名 + 艺人·专辑
+- **五键通知栏待壳编译**：通知栏按钮写在原生 `PlaybackService.java` 里，本次壳未重编，「词 / 上一首 / 播放 / 下一首 / ✕」尚未生效，具体改法见「已知问题」；仓库版 `android/assets/index.html` 已预留 `__playerCmd('lyr')` 与 `__playerCmd('close')` 两条指令供下次编译直接调用
+- 版本说明：包内 versionName 仍是 1.1（壳未重新编译），文件名 `AlbumWall-1.2.1.apk` 与 tag `v1.2.1` 用来区分
 
 **2026-12-20 · v1.2（播放页按键重做 + 安卓 120Hz 渲染优化）**
 
@@ -135,7 +146,7 @@ docs/                         截图
 
 ## 自己改
 
-改 `index.html` 刷新就能看到效果，不需要装任何东西。想动安卓端，把 `android/assets/index.html` 和壳工程里的 `LocalMusic` 桥接对上即可，接口只有 `scan()`、`openAllFiles()`、`colorOf()`、`state()` 和几个 `window.__*` 回调。
+改 `index.html` 刷新就能看到效果，不需要装任何东西。想动安卓端，把 `android/assets/index.html` 和壳工程里的 `LocalMusic` 桥接对上即可：原生 → 页面用 `window.__playerCmd(c)`，支持 `play`、`pause`、`next`、`prev`、`seek:<毫秒>`，仓库版另有 `lyr`（开播放页并切歌词）和 `close`（收起播放页并暂停）；页面 → 原生是 `LocalMusic.scan()`、`openAllFiles()`、`colorOf()`、`state()` 和几个 `window.__*` 回调。
 
 ## License
 

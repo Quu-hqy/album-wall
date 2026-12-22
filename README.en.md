@@ -48,6 +48,16 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.2.1 (Android)
+
+Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html` changed (84,338 → 87,284 bytes):
+
+- **Cover fallback with multiple candidates.** When a cover fails to load, the page tries the other cover URLs found in the same album before falling back to the procedurally drawn cover, and then refreshes the same album everywhere (wall, album list, player).
+- **Redrawn generated cover.** 480 px canvas, no per-pixel noise, three concentric "record grooves"; long titles wrap to two lines with shrinking font size and an ellipsis, artist names are clipped to width.
+- **Notification / lock-screen subtitle.** `LocalMusic.state()` now sends `artist` as `"Artist - Album"` (e.g. `陶喆 - 陶喆同名专辑`) together with the cover path, so the media notification shows album art + track title + artist·album.
+- **Five-button notification (词 / prev / play / next / ✕) is not in this build.** The actions live in the native `PlaybackService.java` (compiled into `classes.dex`), which was not rebuilt. The repo copy of `android/assets/index.html` already handles `__playerCmd('lyr')` and `__playerCmd('close')` for that future build — see Known issues for the exact steps.
+- The APK still reports `versionName 1.1`; the file name `AlbumWall-1.2.1.apk` and tag `v1.2.1` identify this build.
+
 ## What's new in v1.2
 
 - **Redesigned player controls.** Previous / next are now round icon buttons either side of the play button; the "album list" / "import folder" links and the bottom file picker are pill buttons; scrollbars are hidden.
@@ -58,6 +68,7 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 
 ## Known issues
 
+- **The notification currently has three native actions (previous / play-pause / next) — no 词 (lyrics) or ✕ (close) yet.** Action count and icons live in the Java shell (`PlaybackService.java` in `classes.dex`), so they cannot be added from web assets alone. The page side is ready: the repo copy of [`android/assets/index.html`](android/assets/index.html) additionally handles `window.__playerCmd('lyr')` (open the player in lyrics view without interrupting playback) and `window.__playerCmd('close')` (close the player and pause); the page inside the APK is the original one without those two commands. On the next local shell build: add action #0 词 (PendingIntent → send `lyr` to the page) and action #4 ✕ (PendingIntent → `stopForeground(true); stopSelf()` and send `close` or `pause` to the page) in `PlaybackService.buildNotification()`, keep `setShowActionsInCompactView(1, 2, 3)` for the collapsed layout, and bundle the repo page into the APK.
 - **Occasional background-playback stutter on Android.** v1.1.1 reworked the playback path (skipping `createMediaElementSource`, pausing `requestAnimationFrame` when hidden, self-healing on `error`) and v1.2 trims rendering work further, which removes most of it, but it is not guaranteed on every device. The Android-side page is published as [`android/assets/index.html`](android/assets/index.html) so you can patch and rebuild; the shell project is not open-sourced yet.
 - **The Windows exe releases the embedded page to a temp folder**, so it can't be re-themed without repacking. It embeds the v1.2 page (identical to `index.html`); the Android-only 120 Hz rendering work lives only in `android/assets/index.html`.
 - **The web version does not persist imported music** — browser file access is per-session by design: no index, no database, nothing written to disk.
@@ -68,15 +79,15 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 ```
 index.html                    the whole player (web version, also served by GitHub Pages)
 windows/AlbumWall-1.2.exe     Windows launcher (100 KB, embeds the v1.2 page)
-android/AlbumWall-1.2.apk     Android build (120 Hz rendering work)
-android/assets/index.html     page extracted from the APK (120 Hz work + native bridge reference)
+android/AlbumWall-1.2.1.apk   Android build (120 Hz rendering + cover / notification info work)
+android/assets/index.html     Android page source (APK page + reserved notification commands lyr / close)
 docs/demo.gif                 10-second demo
 docs/                         screenshots
 ```
 
 ## Build / modify
 
-Edit `index.html` and reload — nothing to install. For the Android side, wire `android/assets/index.html` up to the shell's `LocalMusic` bridge; the surface is just `scan()`, `openAllFiles()`, `colorOf()`, `state()` and a few `window.__*` callbacks.
+Edit `index.html` and reload — nothing to install. For the Android side, wire `android/assets/index.html` up to the shell's `LocalMusic` bridge; native → page goes through `window.__playerCmd(c)` with `play`, `pause`, `next`, `prev`, `seek:<ms>`, plus `lyr` (open player in lyrics view) and `close` (close player and pause) in the repo copy; page → native is `LocalMusic.scan()`, `openAllFiles()`, `colorOf()`, `state()` and a few `window.__*` callbacks.
 
 ## Credits
 
