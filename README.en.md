@@ -48,6 +48,16 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.3.1 (Android)
+
+Shell rebuilt and signed (new `classes.dex` 45,084 bytes, APK 307,494 bytes, `versionCode 4` / `versionName 1.3.1`), bundling the same 87,755-byte `android/assets/index.html`; signed with the same `keystore.jks` as v1.3.0, so it installs straight over v1.3.0:
+
+- **Six matched action icons, redrawn.** `ic_action_lyrics` (词), `ic_action_prev`, `ic_action_play`, `ic_action_pause`, `ic_action_next` and `ic_action_close` now share one geometry spec: 24 dp canvas, 15 dp solid height, 2.3 dp line weight, rounded corners / round caps, exported at all five screen densities (30 PNGs).
+- **System bitmaps replaced.** v1.3.0 used `android.R.drawable.ic_media_*` for previous / play-pause / next — old, fuzzy and mismatched in weight. All five buttons now use the redrawn icons, so strokes, corners and baselines line up inside the notification.
+- **Lighter 词 glyph.** The bold Microsoft YaHei glyph was replaced with Noto Sans SC at weight 430, so its stroke contrast sits evenly next to the geometric transport icons.
+- **Two-line notification text.** `setSubText(album)` was dropped; the subtitle is simply the page-supplied `Artist - Album` string, avoiding an extra album line on some ROMs.
+- **Behaviour unchanged.** Button order, the three-button collapsed layout, the `lyr` / `close` commands and the Android 13+ custom media actions are the same as in v1.3.0.
+
 ## What's new in v1.3.0 (Android)
 
 Shell rebuilt and signed (new `classes.dex`, APK 293,477 bytes, `versionCode 3` / `versionName 1.3.0`), bundling the 87,755-byte `android/assets/index.html`:
@@ -79,7 +89,7 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 
 ## Known issues
 
-- **v1.3.0 has a different signing certificate from v1.2.1.** v1.2.x was signed in another build (`CN=AlbumWall`), while v1.3.0 uses the original local `keystore.jks` (`CN=Pomodoro Clock`). Android will reject installing v1.3.0 over v1.2.1 — uninstall the old app first (your music files live in the system media library and are not affected). From v1.3.0 onward the same key allows in-place updates.
+- **v1.3.0 has a different signing certificate from v1.2.1.** v1.2.x was signed in another build (`CN=AlbumWall`), while v1.3.x uses the original local `keystore.jks` (`CN=Pomodoro Clock`). Android will reject installing v1.3.x over v1.2.1 — uninstall the old app first (your music files live in the system media library and are not affected). From v1.3.0 onward (including v1.3.1) the same key allows in-place updates.
 - **Occasional background-playback stutter on Android.** v1.1.1 reworked the playback path (skipping `createMediaElementSource`, pausing `requestAnimationFrame` when hidden, self-healing on `error`) and v1.2 trims rendering work further, which removes most of it, but it is not guaranteed on every device. The Android-side page is published as [`android/assets/index.html`](android/assets/index.html) so you can patch and rebuild; the shell project is not open-sourced yet.
 - **The Windows exe releases the embedded page to a temp folder**, so it can't be re-themed without repacking. It embeds the v1.2 page (identical to `index.html`); the Android-only 120 Hz rendering work lives only in `android/assets/index.html`.
 - **The web version does not persist imported music** — browser file access is per-session by design: no index, no database, nothing written to disk.
@@ -90,7 +100,7 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 ```
 index.html                    the whole player (web version, also served by GitHub Pages)
 windows/AlbumWall-1.2.exe     Windows launcher (100 KB, embeds the v1.2 page)
-android/AlbumWall-1.3.0.apk   Android build (120 Hz rendering + cover / notification info + five-button notification)
+android/AlbumWall-1.3.1.apk   Android build (120 Hz rendering + five-button notification with six matched hand-drawn icons)
 android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo
 docs/                         screenshots

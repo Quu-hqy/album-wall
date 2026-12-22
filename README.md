@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | Windows | 100 KB 的单文件 exe，双击即用，界面交给系统里的浏览器渲染 | [`windows/AlbumWall-1.2.exe`](windows/AlbumWall-1.2.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕） | [`android/AlbumWall-1.3.0.apk`](android/AlbumWall-1.3.0.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，六枚自绘精修图标） | [`android/AlbumWall-1.3.1.apk`](android/AlbumWall-1.3.1.apk) |
 
 三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
@@ -77,13 +77,13 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 - **歌词**：先找同名 `.lrc`，再退到标签里的内嵌歌词；支持多时间戳、`[offset:]` 和 `<mm:ss>` 行内时间
 - **光晕**：取封面平均色（带饱和度加权），写进 CSS 变量，切专辑时渐变过渡
 - **时长**：导入时用隐藏的 `audio` 并发预读 metadata，补齐列表里的时长
-- **安卓**：通过原生桥 `LocalMusic` 扫描系统媒体库、取封面主色，并把播放状态同步到通知栏与锁屏（副标题写成「艺人 - 专辑」，封面取当前专辑封面，加载失败会依次换同专辑其他封面再退回程序绘制）；通知栏展开有 5 颗按钮「词 / 上一首 / 播放·暂停 / 下一首 / ✕」，折叠态显示中间三颗，按钮指令回落到页面执行
+- **安卓**：通过原生桥 `LocalMusic` 扫描系统媒体库、取封面主色，并把播放状态同步到通知栏与锁屏（副标题写成「艺人 - 专辑」，封面取当前专辑封面，加载失败会依次换同专辑其他封面再退回程序绘制）；通知栏展开有 5 颗按钮「词 / 上一首 / 播放·暂停 / 下一首 / ✕」，六枚图标是同一套自绘几何稿（24dp 画布、15dp 实体高度、2.3dp 统一线宽、圆角端点），折叠态显示中间三颗，按钮指令回落到页面执行
 
 整个播放器是一个 HTML 文件：没有构建、没有依赖、没有框架。封面墙用 scroll-snap，打开动画用 Web Animations API，歌词同步在 `requestAnimationFrame` 里对 `currentTime` 做线性定位。
 
 ## 已知问题
 
-- **v1.3.0 的签名和 v1.2.1 不一样**：v1.2.x 的壳是另一次构建签的（证书 `CN=AlbumWall`），v1.3.0 用回了本机原有的 `keystore.jks`（证书 `CN=Pomodoro Clock`）。手机上如果装着 v1.2.1，直接安装会被系统拒绝，先卸载旧版再装 v1.3.0 即可（本地音乐在系统媒体库里，不受影响）；从 v1.3.0 往后只要继续用同一把密钥就能直接覆盖升级。
+- **v1.3.x 的签名和 v1.2.1 不一样**：v1.2.x 的壳是另一次构建签的（证书 `CN=AlbumWall`），v1.3.x 用回了本机原有的 `keystore.jks`（证书 `CN=Pomodoro Clock`）。手机上如果装着 v1.2.1，直接安装会被系统拒绝，先卸载旧版再装 v1.3.x 即可（本地音乐在系统媒体库里，不受影响）；从 v1.3.0 往后（包括 v1.3.1）都用同一把密钥，可以直接覆盖升级。
 - **安卓后台播放偶发卡顿**：v1.1.1 换了播放路径、v1.2 又做了一轮渲染减负（见更新记录），能压住大部分怀疑来自 Web Audio 与逐帧动画的卡顿，但不保证在所有机型上都消失。仓库里放了从 APK 提取的 [`android/assets/index.html`](android/assets/index.html)，界面逻辑可以直接改了再装回去调试；壳工程暂未开源。
 - **exe 把内置页面释放到临时目录再打开**，所以它自己改不了界面：想换样式要改 `index.html`，或者重新打包一个 exe。它内置的页面已经同步到 v1.2（和根目录的 `index.html` 是同一份）；但安卓端特有的 120Hz 渲染优化（交替光晕、高刷降频写入 DOM 等）只在 `android/assets/index.html` 里，不在 exe 里。
 - **网页版不保存导入的音乐**，每次打开都要重新选一次文件夹。浏览器的文件访问权限是会话级的，这是刻意的取舍：不落盘、不建索引、不写数据库。
@@ -94,13 +94,23 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 ```
 windows/AlbumWall-1.2.exe     Windows 可执行版（100 KB，内置 v1.2 页面）
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.3.0.apk   安卓安装包（120Hz 渲染 + 封面 / 通知栏信息优化 + 通知栏五键）
+android/AlbumWall-1.3.1.apk   安卓安装包（120Hz 渲染 + 通知栏五键 + 六枚自绘精修图标）
 android/assets/index.html     安卓端页面源文件（与 APK 内页面一致，含 lyr / close 指令）
 docs/demo.gif                 顶部那段 10 秒演示动图
 docs/                         截图
 ```
 
 ## 更新记录
+
+**2026-12-22 · 安卓 v1.3.1（通知栏按键精修：六枚同风格自绘图标）**
+
+重编安卓壳并打包（`classes.dex` 45,084 字节，APK 307,494 字节；versionCode 4 / versionName 1.3.1），页面仍用 `android/assets/index.html`（87,755 字节）；与 v1.3.0 同一把 `keystore.jks` 签名，可直接覆盖安装：
+
+- **六枚按钮图标统一重画**：`ic_action_lyrics`（词）、`ic_action_prev`（上一首）、`ic_action_play`（播放）、`ic_action_pause`（暂停）、`ic_action_next`（下一首）、`ic_action_close`（✕），全部按同一套几何规范绘制——24dp 画布、15dp 实体高度、2.3dp 统一线宽、圆角 / 圆头端点，五个屏幕密度各一份，共 30 张 PNG。
+- **替换系统旧位图**：上一版「上一首 / 播放·暂停 / 下一首」用的是 `android.R.drawable.ic_media_*` 老式位图，边缘发毛、粗细也不一致；这一版全部换成自绘图标，五颗按钮在通知栏里对齐、粗细和圆角终于统一。
+- **「词」字换字重**：不再用微软雅黑粗体，改用 Noto Sans SC 430 字重（常规偏细一点），和两侧图标的笔画轻重协调。
+- **通知文案收成两行**：去掉 `setSubText(album)`，副标题直接用页面传来的「艺人 - 专辑」，避免部分系统多出一行专辑名；标题与副标题各占一行，和参考样式一致。
+- **行为不变**：五键顺序、折叠态显示中间三颗、`lyr` / `close` 指令、Android 13+ 自定义 Action 都与 v1.3.0 一致。
 
 **2026-12-22 · 安卓 v1.3.0（通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕）**
 
