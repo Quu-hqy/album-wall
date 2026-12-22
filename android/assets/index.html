@@ -444,25 +444,73 @@ var DEMO = [
 var PAL = [['#0b1d51', '#3a6df0', '#ff8a5c'], ['#0f3b3a', '#3fbfa6', '#d8f27e'], ['#2a0a3c', '#e5469a', '#ffb347'], ['#0a2a4a', '#6fd3ff', '#f5f1e6'],
 ['#3b1f12', '#d9763b', '#f2c880'], ['#1a1a2e', '#7b6cf6', '#f08cb6'], ['#101010', '#ff5a3c', '#ffd23c'], ['#1f3d2b', '#f2b134', '#ff7a59']];
 function hexA(h, a) { var n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
+function wrapCoverLines(ctx, text, maxW, maxLines) {
+text = String(text || '').trim();
+if (!text) return [''];
+if (ctx.measureText(text).width <= maxW) return [text];
+var lines = [], cur = '';
+var isSpaced = text.indexOf(' ') >= 0;
+var tokens = isSpaced ? text.split(/\s+/) : Array.from(text);
+var sep = isSpaced ? ' ' : '';
+for (var i = 0; i < tokens.length; i++) {
+var tok = tokens[i], cand = cur ? (cur + sep + tok) : tok;
+if (ctx.measureText(cand).width <= maxW || !cur) {
+cur = cand;
+} else {
+lines.push(cur);
+cur = tok;
+if (lines.length === maxLines - 1) {
+var rest = tokens.slice(i).join(sep);
+while (rest.length > 1 && ctx.measureText(rest + '…').width > maxW) rest = rest.slice(0, -1).trim();
+lines.push(ctx.measureText(tokens.slice(i).join(sep)).width <= maxW ? tokens.slice(i).join(sep) : rest + '…');
+return lines;
+}
+}
+}
+if (cur) lines.push(cur);
+return lines.slice(0, maxLines);
+}
 function drawCover(title, seed, artist) {
-var S = 640, c = document.createElement('canvas'); c.width = c.height = S;
+var S = 480, c = document.createElement('canvas'); c.width = c.height = S;
 var x = c.getContext('2d'), r = rng(seed * 131 + 7), p = PAL[seed % PAL.length];
 x.fillStyle = p[0]; x.fillRect(0, 0, S, S);
-[[.1 + r() * .3, .05 + r() * .3, p[1], .95], [.6 + r() * .35, .5 + r() * .4, p[2], .95], [.65 + r() * .3, .0 + r() * .25, p[1], .6], [.0 + r() * .3, .65 + r() * .35, p[2], .65]].forEach(function (s) {
-var px = s[0] * S, py = s[1] * S, rad = S * (.55 + r() * .25), g = x.createRadialGradient(px, py, 0, px, py, rad);
+[[.1 + r() * .3, .05 + r() * .3, p[1], .92], [.6 + r() * .35, .5 + r() * .4, p[2], .9], [.65 + r() * .3, .0 + r() * .25, p[1], .55], [.0 + r() * .3, .65 + r() * .35, p[2], .6]].forEach(function (s) {
+var px = s[0] * S, py = s[1] * S, rad = S * (.55 + r() * .28), g = x.createRadialGradient(px, py, 0, px, py, rad);
 g.addColorStop(0, hexA(s[2], s[3])); g.addColorStop(1, hexA(s[2], 0)); x.fillStyle = g; x.fillRect(0, 0, S, S);
 });
-var id = x.getImageData(0, 0, S, S), d = id.data;
-for (var i = 0; i < d.length; i += 4) { var n = (r() - .5) * 18; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
-x.putImageData(id, 0, 0);
-var g2 = x.createLinearGradient(0, S * .6, 0, S); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,.45)');
+/* 轻量几何唱片纹理，提升默认封面的识别度与层次 */
+x.save();
+x.strokeStyle = 'rgba(255,255,255,.07)'; x.lineWidth = 1.5;
+for (var ri = 0; ri < 3; ri++) {
+x.beginPath(); x.arc(S * (.78 - ri * .04), S * .26, S * (.18 + ri * .11), 0, Math.PI * 2); x.stroke();
+}
+x.restore();
+var g2 = x.createLinearGradient(0, S * .42, 0, S);
+g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,.58)');
 x.fillStyle = g2; x.fillRect(0, 0, S, S);
-var face = '"SF Pro Display","Inter","PingFang SC","Microsoft YaHei",sans-serif', fs = 56;
+var face = '"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+var maxW = S - 64, fs = 46;
 x.font = '700 ' + fs + 'px ' + face;
-while (x.measureText(title).width > S - 80 && fs > 26) { fs -= 4; x.font = '700 ' + fs + 'px ' + face; }
-x.fillStyle = 'rgba(255,255,255,.96)'; x.fillText(title, 40, S - 76);
-if (artist) { x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '500 24px ' + face; x.fillText(artist, 42, S - 40); }
-return { url: c.toDataURL('image/jpeg', .9), color: avgColor(c) };
+var lines = wrapCoverLines(x, title, maxW, 2);
+while (lines.length === 2 && fs > 30 && lines.some(function (ln) { return x.measureText(ln).width > maxW; })) {
+fs -= 2; x.font = '700 ' + fs + 'px ' + face;
+lines = wrapCoverLines(x, title, maxW, 2);
+}
+if (x.measureText(title).width > maxW && lines.length === 1 && fs > 30) {
+fs = 36; x.font = '700 ' + fs + 'px ' + face;
+lines = wrapCoverLines(x, title, maxW, 2);
+}
+var lh = Math.round(fs * 1.16);
+var baseY = S - (artist ? 64 : 38) - (lines.length - 1) * lh;
+x.fillStyle = 'rgba(255,255,255,.96)';
+lines.forEach(function (ln, idx) { x.fillText(ln, 32, baseY + idx * lh); });
+if (artist) {
+x.fillStyle = 'rgba(255,255,255,.72)'; x.font = '500 20px ' + face;
+var ar = String(artist);
+while (ar.length > 1 && x.measureText(ar).width > maxW) ar = ar.slice(0, -1);
+x.fillText(ar, 32, S - 32);
+}
+return { url: c.toDataURL('image/jpeg', .88), color: avgColor(c) };
 }
 
 function demoUrl(seed) {
@@ -632,6 +680,45 @@ var film = $('#film');
 film.addEventListener('click', function () { film.classList.add('skip'); root.classList.add('skipped'); });
 film.addEventListener('animationend', function (e) { if (e.animationName === 'filmOut') film.style.display = 'none'; });
 
+/* ---------- 统一专辑封面回退与多候选重试 ---------- */
+function coverSrc(al) {
+if (!al) return '';
+if (al.cover) return al.cover;
+var g = drawCover(al.title || '未分类', hash(al.title || ''), al.artist || '');
+al.cover = g.url; al._color = g.color; al._gen = 1;
+return al.cover;
+}
+function bindCoverImg(im, album, idx) {
+im.src = coverSrc(album);
+im.onerror = function () {
+/* 优先尝试该专辑下其他曲目的不同封面 URL */
+if (album._covers && album._coverIdx < album._covers.length) {
+var nextUrl = album._covers[album._coverIdx++];
+if (nextUrl && nextUrl !== album.cover) {
+album.cover = nextUrl;
+album._color = null;
+im.src = nextUrl;
+return;
+}
+}
+if (album._gen) return;
+album._gen = 1;
+var g = drawCover(album.title || '未分类', hash(album.title || ''), album.artist || '');
+album.cover = g.url; album._color = g.color;
+im.src = g.url;
+/* 同步刷新首页、列表与播放页中同一张专辑的封面 */
+if (typeof idx === 'number' && items[idx]) {
+var railImg = items[idx].querySelector('img');
+if (railImg && railImg !== im && railImg.getAttribute('src') !== g.url) railImg.src = g.url;
+}
+if (albums[active] === album) setColor(g.color);
+if (player.classList.contains('show') && albums[ai] === album) {
+var pIm = $('#pimg');
+if (pIm && pIm.getAttribute('src') !== g.url) pIm.src = g.url;
+}
+};
+}
+
 /* ---------- 首页 ---------- */
 function build() {
 rail.textContent = ''; items = [];
@@ -640,13 +727,8 @@ var b = document.createElement('button'); b.className = 'item'; b.type = 'button
 b.style.setProperty('--i', Math.min(i, 8));
 b.setAttribute('aria-label', al.title + (al.artist ? '，' + al.artist : ''));
 var a = document.createElement('div'); a.className = 'art';
-var im = document.createElement('img'); im.src = al.cover; im.alt = ''; im.draggable = false; im.loading = 'lazy';
-im.onerror = (function (album) { return function () {
-if (album._gen) return; album._gen = 1;
-var g = drawCover(album.title, hash(album.title), album.artist);
-album.cover = g.url; album._color = g.color; im.src = g.url;
-if (albums[active] === album) setColor(g.color);
-}; })(al);
+var im = document.createElement('img'); im.alt = ''; im.draggable = false; im.loading = 'lazy';
+bindCoverImg(im, al, i);
 a.appendChild(im); b.appendChild(a);
 b.addEventListener('click', function () { if (i === active) openPlayer(i, 0, false); else scrollToIdx(i, 'smooth'); });
 rail.appendChild(b); items.push(b);
@@ -712,7 +794,7 @@ albums.forEach(function (al, i) {
 if (q && (al.title + ' ' + al.artist).toLowerCase().indexOf(q) < 0) return;
 var b = document.createElement('button'); b.className = 'row' + (i === active ? ' cur' : ''); b.type = 'button';
 b.style.setProperty('--n', Math.min(n++, 14));
-var im = document.createElement('img'); im.src = al.cover; im.alt = ''; im.loading = 'lazy';
+var im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; bindCoverImg(im, al, i);
 var mid = document.createElement('div');
 var rn = document.createElement('div'); rn.className = 'rn'; rn.textContent = al.title;
 var ra = document.createElement('div'); ra.className = 'ra'; ra.textContent = al.artist || '未知艺人';
@@ -851,7 +933,7 @@ function trackSrc(t) { return t.src || (t._u || (t._u = demoUrl(t.seed))); }
 function ensureSrc() { var k = ai + ':' + ti; if (loadedKey !== k) { audio.src = trackSrc(curTrack()); loadedKey = k; } }
 function fillPlayer() {
 var al = albums[ai], t = curTrack(), pt = $('#pTitle'), pa = $('#pArtist');
-var im = $('#pimg'); if (im.getAttribute('src') !== al.cover) im.src = al.cover; im.alt = al.title;
+var im = $('#pimg'); bindCoverImg(im, al, ai); im.alt = al.title;
 var sub = t.artist || al.artist || '';
 var W = Math.min(900, innerWidth - 40);
 var px = fit(pt, t.title, Math.min(150, innerHeight * .14), 30, W);
@@ -1286,9 +1368,16 @@ out.sort(function (a, b) { return a.title.localeCompare(b.title, 'zh', { numeric
 
 Promise.resolve().then(function () {
 out.forEach(function (al) {
-var c = al.tracks[0] && al.tracks[0]._c;
-al.cover = c || '';
-al.tracks.forEach(function (t) { delete t._c; });
+var seenC = {}, cands = [];
+al.tracks.forEach(function (t) {
+var tc = t._c || '';
+if (tc && !seenC[tc]) { seenC[tc] = 1; cands.push(tc); }
+delete t._c;
+});
+var c = cands[0] || '';
+al._covers = cands;
+al._coverIdx = 1;
+al.cover = c;
 /* 光晕颜色：按需向系统要，没有封面就用同一套算法现画一张的颜色 */
 Object.defineProperty(al, 'color', {
 configurable: true,
@@ -1335,10 +1424,13 @@ if (!al || !t) return;
 var cover = al.cover || '';
 cover = cover.indexOf('cover/') === 0 ? cover.slice(6) : '';
 try {
+var dispArtist = t.artist || al.artist || '';
+var dispAlbum = (al.title && al.title !== '未分类') ? al.title : '';
+var artistLine = (dispArtist && dispAlbum) ? (dispArtist + ' - ' + dispAlbum) : (dispArtist || dispAlbum || '');
 window.LocalMusic.state(JSON.stringify({
 playing: !audio.paused,
 title: t.title || '',
-artist: t.artist || al.artist || '',
+artist: artistLine,
 album: al.title || '',
 cover: cover,
 pos: Math.round((audio.currentTime || 0) * 1000),
@@ -1365,6 +1457,15 @@ if (!audio.paused) audio.pause();
 go(ti + 1, !audio.paused);
 } else if (c === 'prev') {
 prevTrack();
+} else if (c === 'lyr') {
+/* 通知栏「词」：打开播放页并切到歌词，不打断正在进行的播放 */
+var keepPlay = !audio.paused;
+if (!player.classList.contains('show')) openPlayer(ai, ti, keepPlay);
+if (view !== 'lyr') setView('lyr', true);
+} else if (c === 'close') {
+/* 通知栏「✕」：收起播放页并暂停（壳侧同时 stopForeground + stopSelf） */
+if (player.classList.contains('show')) closePlayer();
+if (!audio.paused) audio.pause();
 } else if (c.indexOf('seek:') === 0) {
 ensureSrc();
 audio.currentTime = Math.max(0, parseInt(c.slice(5), 10) || 0) / 1000;
