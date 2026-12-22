@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | Windows | 100 KB 的单文件 exe，双击即用，界面交给系统里的浏览器渲染 | [`windows/AlbumWall-1.2.exe`](windows/AlbumWall-1.2.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，120Hz 渲染优化 + 封面 / 通知栏信息优化） | [`android/AlbumWall-1.2.1.apk`](android/AlbumWall-1.2.1.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕） | [`android/AlbumWall-1.3.0.apk`](android/AlbumWall-1.3.0.apk) |
 
 三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
@@ -77,13 +77,13 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 - **歌词**：先找同名 `.lrc`，再退到标签里的内嵌歌词；支持多时间戳、`[offset:]` 和 `<mm:ss>` 行内时间
 - **光晕**：取封面平均色（带饱和度加权），写进 CSS 变量，切专辑时渐变过渡
 - **时长**：导入时用隐藏的 `audio` 并发预读 metadata，补齐列表里的时长
-- **安卓**：通过原生桥 `LocalMusic` 扫描系统媒体库、取封面主色，并把播放状态同步到通知栏与锁屏（副标题写成「艺人 - 专辑」，封面取当前专辑封面，加载失败会依次换同专辑其他封面再退回程序绘制），通知栏按钮回落到页面执行
+- **安卓**：通过原生桥 `LocalMusic` 扫描系统媒体库、取封面主色，并把播放状态同步到通知栏与锁屏（副标题写成「艺人 - 专辑」，封面取当前专辑封面，加载失败会依次换同专辑其他封面再退回程序绘制）；通知栏展开有 5 颗按钮「词 / 上一首 / 播放·暂停 / 下一首 / ✕」，折叠态显示中间三颗，按钮指令回落到页面执行
 
 整个播放器是一个 HTML 文件：没有构建、没有依赖、没有框架。封面墙用 scroll-snap，打开动画用 Web Animations API，歌词同步在 `requestAnimationFrame` 里对 `currentTime` 做线性定位。
 
 ## 已知问题
 
-- **通知栏目前是原生三键（上一首 / 播放 / 下一首），还没有「词」和「✕」**：按钮数量与图标定义在原生 Java 层（`PlaybackService.java`，编进 `classes.dex`），只换网页资源加不出来。页面侧已经备好：仓库里的 [`android/assets/index.html`](android/assets/index.html) 额外支持 `window.__playerCmd('lyr')`（打开播放页并切到歌词，不打断正在进行的播放）和 `window.__playerCmd('close')`（收起播放页并暂停）；APK 里的页面是未加这两条指令的原始版本。下次本地编译安卓壳时：在 `PlaybackService.buildNotification()` 里补第 0 颗「词」（PendingIntent 发指令 `lyr` 给页面）和第 4 颗「✕」（`PendingIntent` 触发 `stopForeground(true); stopSelf()` 并给页面发 `close` 或 `pause`），`MediaSession` 的 `setShowActionsInCompactView(1, 2, 3)` 保持折叠态显示中间三颗，再把仓库版页面打进 APK 即可。
+- **v1.3.0 的签名和 v1.2.1 不一样**：v1.2.x 的壳是另一次构建签的（证书 `CN=AlbumWall`），v1.3.0 用回了本机原有的 `keystore.jks`（证书 `CN=Pomodoro Clock`）。手机上如果装着 v1.2.1，直接安装会被系统拒绝，先卸载旧版再装 v1.3.0 即可（本地音乐在系统媒体库里，不受影响）；从 v1.3.0 往后只要继续用同一把密钥就能直接覆盖升级。
 - **安卓后台播放偶发卡顿**：v1.1.1 换了播放路径、v1.2 又做了一轮渲染减负（见更新记录），能压住大部分怀疑来自 Web Audio 与逐帧动画的卡顿，但不保证在所有机型上都消失。仓库里放了从 APK 提取的 [`android/assets/index.html`](android/assets/index.html)，界面逻辑可以直接改了再装回去调试；壳工程暂未开源。
 - **exe 把内置页面释放到临时目录再打开**，所以它自己改不了界面：想换样式要改 `index.html`，或者重新打包一个 exe。它内置的页面已经同步到 v1.2（和根目录的 `index.html` 是同一份）；但安卓端特有的 120Hz 渲染优化（交替光晕、高刷降频写入 DOM 等）只在 `android/assets/index.html` 里，不在 exe 里。
 - **网页版不保存导入的音乐**，每次打开都要重新选一次文件夹。浏览器的文件访问权限是会话级的，这是刻意的取舍：不落盘、不建索引、不写数据库。
@@ -94,13 +94,24 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 ```
 windows/AlbumWall-1.2.exe     Windows 可执行版（100 KB，内置 v1.2 页面）
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.2.1.apk   安卓安装包（120Hz 渲染 + 封面 / 通知栏信息优化）
-android/assets/index.html     安卓端页面源文件（APK 内页面 + 预留的通知栏 lyr / close 指令）
+android/AlbumWall-1.3.0.apk   安卓安装包（120Hz 渲染 + 封面 / 通知栏信息优化 + 通知栏五键）
+android/assets/index.html     安卓端页面源文件（与 APK 内页面一致，含 lyr / close 指令）
 docs/demo.gif                 顶部那段 10 秒演示动图
 docs/                         截图
 ```
 
 ## 更新记录
+
+**2026-12-22 · 安卓 v1.3.0（通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕）**
+
+重编安卓壳并打包（`classes.dex` 44,832 字节，APK 293,477 字节；versionCode 3 / versionName 1.3.0），页面用 `android/assets/index.html`（87,755 字节）：
+
+- **通知栏五键**：`PlaybackService.buildNotification()` 按顺序放「词 / 上一首 / 播放·暂停 / 下一首 / ✕」五颗按钮，`MediaStyle.setShowActionsInCompactView(1, 2, 3)` 让折叠态仍只露出中间三颗（上一首 / 播放 / 下一首）；新增两枚白色图标资源 `ic_action_lyrics`（自绘「词」字）与 `ic_action_close`（✕），五档屏幕密度各一份
+- **「词」按钮**：PendingIntent 带 `cmd=lyr` 拉起 `MainActivity`，`onNewIntent` 把指令交给页面；页面 `__playerCmd('lyr')` 打开播放页并切到歌词视图，不打断正在进行的播放。若页面还没加载完（冷启动场景），指令先存进 `pendingCmd`，等 `onPageFinished` 后再补发
+- **「✕」按钮**：`PlaybackService` 收到 `cmd:close`（或 Android 13+ 系统媒体控件通过 `MediaSession.Callback.onCustomAction` 发来的 `close`）后，给页面发 `close` 收起播放页并暂停、释放 WakeLock、`stopForeground(true); stopSelf()` 撤掉通知并结束后台服务；新增 `stopped` 标记，避免页面随后的暂停状态把通知又刷出来
+- **顺手修好中间的播放 / 暂停键**：之前这颗发的是页面不认识的 `toggle` 指令，现在按当前状态直接发 `play` 或 `pause`
+- **Android 13+ 系统媒体控件**：`PlaybackState` 里同样登记 `lyr` / `close` 两个自定义 Action，控制中心 / 锁屏也能看到并使用这两颗按钮
+- **签名说明**：这一版用本机 `keystore.jks`（证书 `CN=Pomodoro Clock`）签名，与 v1.2.1（证书 `CN=AlbumWall`）不同；手机上装过 v1.2.1 的先卸载旧版再安装，详见「已知问题」
 
 **2026-12-22 · 安卓 v1.2.1（封面回退与通知栏信息优化）**
 
@@ -146,7 +157,7 @@ docs/                         截图
 
 ## 自己改
 
-改 `index.html` 刷新就能看到效果，不需要装任何东西。想动安卓端，把 `android/assets/index.html` 和壳工程里的 `LocalMusic` 桥接对上即可：原生 → 页面用 `window.__playerCmd(c)`，支持 `play`、`pause`、`next`、`prev`、`seek:<毫秒>`，仓库版另有 `lyr`（开播放页并切歌词）和 `close`（收起播放页并暂停）；页面 → 原生是 `LocalMusic.scan()`、`openAllFiles()`、`colorOf()`、`state()` 和几个 `window.__*` 回调。
+改 `index.html` 刷新就能看到效果，不需要装任何东西。想动安卓端，把 `android/assets/index.html` 和壳工程里的 `LocalMusic` 桥接对上即可：原生 → 页面用 `window.__playerCmd(c)`，支持 `play`、`pause`、`next`、`prev`、`seek:<毫秒>`、`lyr`（开播放页并切歌词）和 `close`（收起播放页并暂停）；页面 → 原生是 `LocalMusic.scan()`、`openAllFiles()`、`colorOf()`、`state()` 和几个 `window.__*` 回调。
 
 ## License
 

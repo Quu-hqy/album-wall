@@ -12,7 +12,7 @@ Every album in that GIF is generated in code — 8 demo albums with canvas-drawn
 
 - **Zero-dependency single HTML file.** No build step, no bundler, no framework, no network calls. `index.html` (~74 KB) *is* the whole app: MP3/M4A/FLAC tag parsing, cover extraction, LRC lyrics, layout and playback.
 - **100 KB Windows launcher.** A tiny PE executable that ships the same page as an embedded resource, drops it into the temp folder and hands it to the system browser. No Chromium inside — that's why it's 100 KB instead of 100 MB.
-- **Android shell.** A WebView app plus a foreground playback service (package `com.album.wall`), so playback survives screen-off.
+- **Android shell.** A WebView app plus a foreground playback service (package `com.album.wall`), so playback survives screen-off. The media notification has five actions — 词 (lyrics) / previous / play-pause / next / ✕ (close) — with the middle three shown when collapsed.
 
 ## Why it exists
 
@@ -48,6 +48,17 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.3.0 (Android)
+
+Shell rebuilt and signed (new `classes.dex`, APK 293,477 bytes, `versionCode 3` / `versionName 1.3.0`), bundling the 87,755-byte `android/assets/index.html`:
+
+- **Five-button notification.** `PlaybackService.buildNotification()` now adds 词 / previous / play-pause / next / ✕ in that order; `MediaStyle.setShowActionsInCompactView(1, 2, 3)` keeps the collapsed layout to the middle three. Two white icons were added at all five screen densities: `ic_action_lyrics` (a hand-drawn 词 glyph) and `ic_action_close` (✕).
+- **词 button.** A PendingIntent carrying `cmd=lyr` brings `MainActivity` forward; `onNewIntent` forwards the command to the page, where `__playerCmd('lyr')` opens the player in the lyrics view without interrupting playback. If the page is not loaded yet (cold start), the command is parked in `pendingCmd` and sent after `onPageFinished`.
+- **✕ button.** On `cmd:close` (or `close` arriving through `MediaSession.Callback.onCustomAction` on Android 13+ system media controls), `PlaybackService` sends `close` to the page (collapse player + pause), releases the wake lock, then calls `stopForeground(true); stopSelf()` to remove the notification and stop the service. A `stopped` flag prevents the page's subsequent paused-state update from posting the notification again.
+- **Play/pause action fixed.** It used to send `toggle`, which the page's `__playerCmd` never handled; it now sends `play` or `pause` explicitly.
+- **Android 13+ system media controls.** `lyr` and `close` are also registered as `PlaybackState.CustomAction`s, so quick-settings / lock-screen media controls expose the same two buttons.
+- **Signing note.** v1.3.0 is signed with the original `keystore.jks` (`CN=Pomodoro Clock`), which differs from the v1.2.1 certificate (`CN=AlbumWall`). If you have v1.2.1 installed, uninstall it before installing v1.3.0 (your local music stays in the system media library); builds from v1.3.0 onward can update in place with the same key.
+
 ## What's new in v1.2.1 (Android)
 
 Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html` changed (84,338 → 87,284 bytes):
@@ -68,7 +79,7 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 
 ## Known issues
 
-- **The notification currently has three native actions (previous / play-pause / next) — no 词 (lyrics) or ✕ (close) yet.** Action count and icons live in the Java shell (`PlaybackService.java` in `classes.dex`), so they cannot be added from web assets alone. The page side is ready: the repo copy of [`android/assets/index.html`](android/assets/index.html) additionally handles `window.__playerCmd('lyr')` (open the player in lyrics view without interrupting playback) and `window.__playerCmd('close')` (close the player and pause); the page inside the APK is the original one without those two commands. On the next local shell build: add action #0 词 (PendingIntent → send `lyr` to the page) and action #4 ✕ (PendingIntent → `stopForeground(true); stopSelf()` and send `close` or `pause` to the page) in `PlaybackService.buildNotification()`, keep `setShowActionsInCompactView(1, 2, 3)` for the collapsed layout, and bundle the repo page into the APK.
+- **v1.3.0 has a different signing certificate from v1.2.1.** v1.2.x was signed in another build (`CN=AlbumWall`), while v1.3.0 uses the original local `keystore.jks` (`CN=Pomodoro Clock`). Android will reject installing v1.3.0 over v1.2.1 — uninstall the old app first (your music files live in the system media library and are not affected). From v1.3.0 onward the same key allows in-place updates.
 - **Occasional background-playback stutter on Android.** v1.1.1 reworked the playback path (skipping `createMediaElementSource`, pausing `requestAnimationFrame` when hidden, self-healing on `error`) and v1.2 trims rendering work further, which removes most of it, but it is not guaranteed on every device. The Android-side page is published as [`android/assets/index.html`](android/assets/index.html) so you can patch and rebuild; the shell project is not open-sourced yet.
 - **The Windows exe releases the embedded page to a temp folder**, so it can't be re-themed without repacking. It embeds the v1.2 page (identical to `index.html`); the Android-only 120 Hz rendering work lives only in `android/assets/index.html`.
 - **The web version does not persist imported music** — browser file access is per-session by design: no index, no database, nothing written to disk.
@@ -79,15 +90,15 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 ```
 index.html                    the whole player (web version, also served by GitHub Pages)
 windows/AlbumWall-1.2.exe     Windows launcher (100 KB, embeds the v1.2 page)
-android/AlbumWall-1.2.1.apk   Android build (120 Hz rendering + cover / notification info work)
-android/assets/index.html     Android page source (APK page + reserved notification commands lyr / close)
+android/AlbumWall-1.3.0.apk   Android build (120 Hz rendering + cover / notification info + five-button notification)
+android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo
 docs/                         screenshots
 ```
 
 ## Build / modify
 
-Edit `index.html` and reload — nothing to install. For the Android side, wire `android/assets/index.html` up to the shell's `LocalMusic` bridge; native → page goes through `window.__playerCmd(c)` with `play`, `pause`, `next`, `prev`, `seek:<ms>`, plus `lyr` (open player in lyrics view) and `close` (close player and pause) in the repo copy; page → native is `LocalMusic.scan()`, `openAllFiles()`, `colorOf()`, `state()` and a few `window.__*` callbacks.
+Edit `index.html` and reload — nothing to install. For the Android side, wire `android/assets/index.html` up to the shell's `LocalMusic` bridge; native → page goes through `window.__playerCmd(c)` with `play`, `pause`, `next`, `prev`, `seek:<ms>`, `lyr` (open player in lyrics view) and `close` (close player and pause); page → native is `LocalMusic.scan()`, `openAllFiles()`, `colorOf()`, `state()` and a few `window.__*` callbacks.
 
 ## Credits
 
