@@ -48,6 +48,23 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.5.0 (Android)
+
+Shell rebuilt and signed (APK 319,782 bytes, `versionCode 6` / `versionName 1.5.0`), bundling a 95,747-byte `android/assets/index.html`; same `keystore.jks` as v1.4.0, so it installs straight over it.
+
+**Why v1.4.0 was not enough.** v1.4.0 fixed the hard stop (screen off, ~2 min in, `PLAYING → PAUSED` at a track change). After that the page's clock probe held within 0.2–0.3 s of wall time across minutes with no `pause` / `error` events — yet small dropouts were still audible. The media clock was fine; the **audio output stage** was not. Chromium's media pipeline lives in the WebView renderer, which the system demotes in the background, and the 44.1 kHz → 48 kHz mix into the FastMixer occasionally runs dry.
+
+**What other players do.** System music, QQ Music and friends never output audio from a renderer process: decode and output live in the app process, backed by a foreground service (`mediaPlayback`) plus `AudioManager` audio focus plus a `PARTIAL_WAKE_LOCK`. A stalled UI process cannot touch the sound.
+
+v1.5.0 copies that arrangement:
+
+- New `NativePlayer.java`: `MediaPlayer` with `AudioAttributes(USAGE_MEDIA / CONTENT_TYPE_MUSIC)`, an `AudioFocusRequest` (auto-pause on focus loss, auto-resume on gain) and `setWakeMode(PARTIAL_WAKE_LOCK)`; it reports prepared / playing / pause / seeked / ended / error back to the page.
+- The page's queue logic is untouched: `<audio>` is replaced by an `<audio>`-shaped shim (`paused`, `currentTime`, `duration`, `volume`, `play`, `pause`, `load`, `addEventListener`) whose `currentTime` is native position plus a monotonic-clock extrapolation, so the seek bar and lyrics stay smooth; native events re-enter the page under the same names, so `ended → next track`, the five notification buttons and lock-screen progress all reuse existing code.
+- Fallbacks: the demo albums are synthesised WAV blobs that MediaPlayer cannot open, so those keep using `<audio>`; a track that fails natively falls back to `<audio>` for that track only.
+- "Open with" from a file manager feeds the same path: the external file is registered with the local server and handed straight to `MediaPlayer`.
+
+Verified offline: full `javac` + `d8` rebuild, `node --check` on the page script, and 15 assertions against the shim in isolation with a fake `LocalMusic` bridge (play arguments, position extrapolation, seek, pause, ended, track switch, `blob:` fallback, native-error fallback, volume) — all pass.
+
 ## What's new in v1.4.0 (Android)
 
 Shell rebuilt and signed (APK 311,590 bytes, `versionCode 5` / `versionName 1.4.0`), bundling a 90,446-byte `android/assets/index.html`; same `keystore.jks` as v1.3.x, so it installs straight over v1.3.1.
@@ -110,7 +127,7 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 ## Known issues
 
 - **v1.3.0 has a different signing certificate from v1.2.1.** v1.2.x was signed in another build (`CN=AlbumWall`), while v1.3.x uses the original local `keystore.jks` (`CN=Pomodoro Clock`). Android will reject installing v1.3.x over v1.2.1 — uninstall the old app first (your music files live in the system media library and are not affected). From v1.3.0 onward (including v1.3.1) the same key allows in-place updates.
-- **The Android background-playback stutter is fixed in v1.4.0.** The symptom was not slow playback: after ~2 minutes with the screen off — exactly when the first 2:03 track ended — `media_session` dropped from `PLAYING` to `PAUSED` and the `AudioTrack` went `stop → start → stop`. Cause: the page used `audio.preload = 'metadata'`, so every track change had to fetch audio from the local HTTP server while the WebView renderer was already pushed to background priority; Chromium gave up and stopped the track. v1.4.0 uses `preload = 'auto'` on Android, adds `TCP_NODELAY` to the local server and grows its pool from 4 to 6 threads — 6m33s of continuous screen-off playback across 4 tracks now runs without a single pause.
+- **Android playback moved into the native layer in v1.5.0.** v1.4.0 fixed a full stop (screen off, ~2 min in) but the page's clock probe stayed within 0.2–0.3 s of wall time with no `pause` events, while the audio still had small dropouts — so it was never the media clock, it was the audio output stage: Chromium's media pipeline runs in the WebView renderer, which the system demotes in the background, and the 44.1 kHz → 48 kHz FastMixer buffer occasionally runs dry. v1.5.0 does what every real music player does: decode and output inside the app process via `MediaPlayer`, backed by a foreground service, audio focus and `setWakeMode(PARTIAL_WAKE_LOCK)`, with the WebView reduced to UI through an `<audio>`-shaped shim. Formats MediaPlayer rejects fall back to `<audio>` on the spot, and the demo albums (synthesised WAV blobs) still use `<audio>`.
 - **The Windows exe releases the embedded page to a temp folder**, so it can't be re-themed without repacking. It embeds the v1.2 page (identical to `index.html`); the Android-only 120 Hz rendering work lives only in `android/assets/index.html`.
 - **The web version does not persist imported music** — browser file access is per-session by design: no index, no database, nothing written to disk.
 - **Codec support is the browser's.** mp3 / m4a / flac / wav are generally fine; anything else depends on the engine.
@@ -120,7 +137,7 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 ```
 index.html                    the whole player (web version, also served by GitHub Pages)
 windows/AlbumWall-1.2.exe     Windows launcher (100 KB, embeds the v1.2 page)
-android/AlbumWall-1.4.0.apk   Android build (background-playback fix + file-manager open-with + five-button notification)
+android/AlbumWall-1.5.0.apk   Android build (native MediaPlayer output + file-manager open-with + five-button notification)
 android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo
 docs/                         screenshots

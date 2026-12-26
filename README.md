@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | Windows | 100 KB 的单文件 exe，双击即用，界面交给系统里的浏览器渲染 | [`windows/AlbumWall-1.2.exe`](windows/AlbumWall-1.2.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，六枚自绘精修图标，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.4.0.apk`](android/AlbumWall-1.4.0.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.5.0.apk`](android/AlbumWall-1.5.0.apk) |
 
 三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
@@ -85,7 +85,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 ## 已知问题
 
 - **v1.3.x 的签名和 v1.2.1 不一样**：v1.2.x 的壳是另一次构建签的（证书 `CN=AlbumWall`），v1.3.x 用回了本机原有的 `keystore.jks`（证书 `CN=Pomodoro Clock`）。手机上如果装着 v1.2.1，直接安装会被系统拒绝，先卸载旧版再装 v1.3.x 即可（本地音乐在系统媒体库里，不受影响）；从 v1.3.0 往后（包括 v1.3.1）都用同一把密钥，可以直接覆盖升级。
-- **安卓后台播放的「卡顿」v1.4.0 已定位并修掉**：实测现象不是拖慢，而是息屏听约 2 分钟（正好一首放完切下一首时）播放被整个停掉、通知栏变暂停。原因是页面 `audio.preload = 'metadata'`，每次切歌都要在后台重新向本地 HTTP 服务请求音频，而此时 WebView 渲染进程已被系统降到后台优先级，请求来不及供上，Chromium 直接停掉了 AudioTrack。v1.4.0 改成安卓端 `preload = 'auto'`（切歌前整首已缓冲完）、本地服务加 `TCP_NODELAY` 并把线程池从 4 提到 6，实测息屏连续播放 6 分半、跨 4 首歌不再中断（详见更新记录）。
+- **安卓的播放已经搬到原生层（v1.5.0）**：v1.4.0 只改了预加载和本地服务，实测播放时钟几乎不漂，但听感上仍有细碎断音——说明卡的不是媒体时钟，而是音频输出这一层。v1.5.0 按系统音乐、QQ 音乐的做法重做：解码和出声都交给应用进程里的 `MediaPlayer`，前台服务 + 音频焦点 + `setWakeMode(PARTIAL_WAKE_LOCK)`，WebView 只当界面（页面用一个同接口的 shim 替掉 `<audio>`，队列、歌词、通知逻辑一行没动）。原生解不了的格式会当场退回 `<audio>`，示例专辑那几首页面合成的曲子也仍然走 `<audio>`。
 - **exe 把内置页面释放到临时目录再打开**，所以它自己改不了界面：想换样式要改 `index.html`，或者重新打包一个 exe。它内置的页面已经同步到 v1.2（和根目录的 `index.html` 是同一份）；但安卓端特有的 120Hz 渲染优化（交替光晕、高刷降频写入 DOM 等）只在 `android/assets/index.html` 里，不在 exe 里。
 - **网页版不保存导入的音乐**，每次打开都要重新选一次文件夹。浏览器的文件访问权限是会话级的，这是刻意的取舍：不落盘、不建索引、不写数据库。
 - **网页版的解码能力取决于浏览器**。mp3 / m4a / flac / wav 一般没问题，其他格式能不能放，看浏览器给不给面子。
@@ -95,7 +95,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 ```
 windows/AlbumWall-1.2.exe     Windows 可执行版（100 KB，内置 v1.2 页面）
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.4.0.apk   安卓安装包（后台播放修复 + 文件管理器打开方式 + 通知栏五键）
+android/AlbumWall-1.5.0.apk   安卓安装包（原生 MediaPlayer 播放 + 文件管理器打开方式 + 通知栏五键）
 android/assets/index.html     安卓端页面源文件（与 APK 内页面一致，含 lyr / close 指令与外部打开入口）
 android/build_apk.ps1         本机打包脚本（aapt2 → javac → d8 → zipalign → apksigner）
 docs/demo.gif                 顶部那段 10 秒演示动图
@@ -103,6 +103,23 @@ docs/                         截图
 ```
 
 ## 更新记录
+
+**2026-12-26 · 安卓 v1.5.0（播放搬到原生层：MediaPlayer + 音频焦点 + 唤醒锁）**
+
+重编安卓壳并打包（APK 319,782 字节；versionCode 6 / versionName 1.5.0），页面 `android/assets/index.html` 95,747 字节；与 v1.4.0 同一把 `keystore.jks` 签名，可直接覆盖安装。
+
+**为什么 v1.4.0 还不够**：v1.4.0 修的是「息屏约 2 分钟后整首停掉」，那之后页面的时钟探针显示偏差稳定在 0.2–0.3 秒、没有 `pause` / `error`——但听感上仍有一下一下的细小断续。这说明媒体时钟没停，卡的是**音频输出这一层**：Chromium 的媒体管线跑在 WebView 渲染进程里，息屏后该进程被系统降级，44.1 kHz 送进 48 kHz FastMixer 的缓冲偶尔接不上。
+
+**其他播放器是怎么做的**：系统音乐、QQ 音乐这类播放器都不在渲染进程里出声——解码和输出放在应用进程，配前台服务（`mediaPlayback` 类型）+ `AudioManager` 音频焦点 + `PARTIAL_WAKE_LOCK`，界面进程卡不卡都不影响出声。
+
+v1.5.0 照这个做：
+
+- 新增 `NativePlayer.java`：`MediaPlayer` + `AudioAttributes(USAGE_MEDIA / CONTENT_TYPE_MUSIC)` + `AudioFocusRequest` + `setWakeMode(PARTIAL_WAKE_LOCK)`；来电话或别的 App 抢焦点自动暂停，焦点回来再续播；播完/跳转/出错都会回传事件。
+- 页面不改队列逻辑：`<audio>` 被换成一个同接口的 shim（`paused` / `currentTime` / `duration` / `volume` / `play` / `pause` / `load` / `addEventListener`），`currentTime` 用「原生位置 + 单调时钟外推」算，进度条和歌词照样跟手；原生播放器的事件再以同名事件回灌，`ended → 下一首`、通知栏五键、锁屏进度全部复用原来的代码。
+- 兜底：示例专辑那几首是页面现算的 WAV（`blob:`），MediaPlayer 放不了，这类源仍然走 `<audio>`；某一首原生解不了就当场退回 `<audio>` 播这首，不影响其他歌。
+- 顺带把「文件管理器打开方式」也接到同一条链路上：外部文件登记进本地服务后，直接交给 `MediaPlayer` 解码。
+
+离线验过的部分：`javac` + `d8` 全量重编通过；页面脚本 `node --check` 通过；把 shim 单独抽出来用假的 `LocalMusic` 跑了 15 条用例（起播传参、位置外推、拖动 seek、暂停、播完、切歌、`blob:` 退回、原生报错退回、音量）全部通过。
 
 **2026-12-26 · 安卓 v1.4.0（后台播放断停修复 + 文件管理器「打开方式」）**
 
