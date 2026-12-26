@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | Windows | 100 KB 的单文件 exe，双击即用，界面交给系统里的浏览器渲染 | [`windows/AlbumWall-1.2.exe`](windows/AlbumWall-1.2.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，六枚自绘精修图标） | [`android/AlbumWall-1.3.1.apk`](android/AlbumWall-1.3.1.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，六枚自绘精修图标，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.4.0.apk`](android/AlbumWall-1.4.0.apk) |
 
 三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
@@ -45,6 +45,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 1. **Windows**：下载 `AlbumWall-1.2.exe`，双击运行。
 2. **网页版 / 其他系统**：下载 `index.html` 双击用浏览器打开，或者直接开[线上版](https://quu-hqy.github.io/album-wall/)。
 3. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
+4. **安卓上从文件管理器直接打开**：在任意文件管理器里点一个音频文件 →「打开方式」里会出现「我的专辑墙」，选中即播（单曲会作为一张临时专辑插到最前面）；系统分享面板里也能选它，效果一样。
 4. 打开后右上角「导入文件夹」，选一个装满专辑的文件夹，或者直接把文件夹拖进窗口。
 
 什么都不导入也能玩：首次打开自带 8 张示例专辑（封面是代码画的，旋律是算出来的），用来先看效果。
@@ -84,7 +85,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 ## 已知问题
 
 - **v1.3.x 的签名和 v1.2.1 不一样**：v1.2.x 的壳是另一次构建签的（证书 `CN=AlbumWall`），v1.3.x 用回了本机原有的 `keystore.jks`（证书 `CN=Pomodoro Clock`）。手机上如果装着 v1.2.1，直接安装会被系统拒绝，先卸载旧版再装 v1.3.x 即可（本地音乐在系统媒体库里，不受影响）；从 v1.3.0 往后（包括 v1.3.1）都用同一把密钥，可以直接覆盖升级。
-- **安卓后台播放偶发卡顿**：v1.1.1 换了播放路径、v1.2 又做了一轮渲染减负（见更新记录），能压住大部分怀疑来自 Web Audio 与逐帧动画的卡顿，但不保证在所有机型上都消失。仓库里放了从 APK 提取的 [`android/assets/index.html`](android/assets/index.html)，界面逻辑可以直接改了再装回去调试；壳工程暂未开源。
+- **安卓后台播放的「卡顿」v1.4.0 已定位并修掉**：实测现象不是拖慢，而是息屏听约 2 分钟（正好一首放完切下一首时）播放被整个停掉、通知栏变暂停。原因是页面 `audio.preload = 'metadata'`，每次切歌都要在后台重新向本地 HTTP 服务请求音频，而此时 WebView 渲染进程已被系统降到后台优先级，请求来不及供上，Chromium 直接停掉了 AudioTrack。v1.4.0 改成安卓端 `preload = 'auto'`（切歌前整首已缓冲完）、本地服务加 `TCP_NODELAY` 并把线程池从 4 提到 6，实测息屏连续播放 6 分半、跨 4 首歌不再中断（详见更新记录）。
 - **exe 把内置页面释放到临时目录再打开**，所以它自己改不了界面：想换样式要改 `index.html`，或者重新打包一个 exe。它内置的页面已经同步到 v1.2（和根目录的 `index.html` 是同一份）；但安卓端特有的 120Hz 渲染优化（交替光晕、高刷降频写入 DOM 等）只在 `android/assets/index.html` 里，不在 exe 里。
 - **网页版不保存导入的音乐**，每次打开都要重新选一次文件夹。浏览器的文件访问权限是会话级的，这是刻意的取舍：不落盘、不建索引、不写数据库。
 - **网页版的解码能力取决于浏览器**。mp3 / m4a / flac / wav 一般没问题，其他格式能不能放，看浏览器给不给面子。
@@ -94,13 +95,36 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 ```
 windows/AlbumWall-1.2.exe     Windows 可执行版（100 KB，内置 v1.2 页面）
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.3.1.apk   安卓安装包（120Hz 渲染 + 通知栏五键 + 六枚自绘精修图标）
-android/assets/index.html     安卓端页面源文件（与 APK 内页面一致，含 lyr / close 指令）
+android/AlbumWall-1.4.0.apk   安卓安装包（后台播放修复 + 文件管理器打开方式 + 通知栏五键）
+android/assets/index.html     安卓端页面源文件（与 APK 内页面一致，含 lyr / close 指令与外部打开入口）
+android/build_apk.ps1         本机打包脚本（aapt2 → javac → d8 → zipalign → apksigner）
 docs/demo.gif                 顶部那段 10 秒演示动图
 docs/                         截图
 ```
 
 ## 更新记录
+
+**2026-12-26 · 安卓 v1.4.0（后台播放断停修复 + 文件管理器「打开方式」）**
+
+重编安卓壳并打包（APK 311,590 字节；versionCode 5 / versionName 1.4.0），页面 `android/assets/index.html` 90,446 字节；与 v1.3.x 同一把 `keystore.jks` 签名，可直接覆盖安装。
+
+**后台「卡顿」的实测结论**（Android 16 / vivo V2445EA，全程用 adb 抓证）：
+
+- 息屏后第 2 分 03 秒——正好是 2:03 那首放完的时刻——`dumpsys media_session` 从 `PLAYING` 掉到 `PAUSED`，`logcat` 里 `AudioTrack` 走了一遍 `stop → start → stop`，位置落到下一首的 17 秒。也就是说不是拖慢，是**切歌瞬间播放被停掉**。
+- `dumpsys media.audio_flinger` 显示我们的轨是 Fast track（44100 Hz，写入 48000 Hz FastMixer，mixPeriod 5.33 ms），欠载计数 9 次，但后台 60 秒内没有增长——所以后台期间并没有持续欠载，问题集中在切歌那一下。
+- 根因：页面 `audio.preload = 'metadata'`，只在切歌时才去 `127.0.0.1` 的本地 HTTP 服务取音频；此时 WebView 渲染进程已被系统降到后台优先级，请求来不及供上，Chromium 直接把 AudioTrack 停掉。
+
+修法：安卓端 `audio.preload = 'auto'`（切歌前整首已缓冲），本地服务加 `setTcpNoDelay(true)`、`setSoTimeout(20s)`、输出缓冲 64 KB、线程池 4 → 6。
+
+验证：同一台机器息屏连播 6 分 33 秒、自动跨 4 首，页面每 15 秒采集一次的「时钟偏差」稳定在 0.2–0.5 秒，全程无 `pause` / `error`。
+
+**文件管理器「打开方式」**：
+
+- `AndroidManifest.xml` 给 `MainActivity` 加了 `VIEW`（`content` / `file` + `audio/*`，含 `OPENABLE`）和 `SEND`（`audio/*`）两个 intent-filter，文件管理器的「打开方式」和系统分享里都会出现「我的专辑墙」。
+- 收到文件后 `MainActivity` 把它登记进本地服务（`content://` 先查 MediaStore 真实路径，查不到就复制到应用缓存），页面把它作为一张临时专辑插到最前面并直接播放；`EXTRA_STREAM` 同时兼容 Uri 和字符串两种传法。
+- 实测：`file://` 与 `content://media/...` 的 `VIEW`、以及 `SEND` + 字符串 `EXTRA_STREAM`，冷启动（进程被杀）与热启动（`onNewIntent`）四条路径都能直接开播。
+
+另外开了 `WebView.setWebContentsDebuggingEnabled(true)`，页面把播放事件（`play` / `waiting` / `stalled` / `error` / `ended` 和每 15 秒一次的时钟偏差）写到 logcat 的 `AWPLAY`，以后手机上有异常，`adb logcat -s AWPLAY` 就能拉出完整时间线。
 
 **2026-12-22 · 安卓 v1.3.1（通知栏按键精修：六枚同风格自绘图标）**
 

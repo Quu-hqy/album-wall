@@ -48,6 +48,26 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.4.0 (Android)
+
+Shell rebuilt and signed (APK 311,590 bytes, `versionCode 5` / `versionName 1.4.0`), bundling a 90,446-byte `android/assets/index.html`; same `keystore.jks` as v1.3.x, so it installs straight over v1.3.1.
+
+**Background playback stop, measured on a vivo V2445EA / Android 16 over adb:**
+
+- 2:03 into screen-off playback — the exact end of a 2:03 track — `dumpsys media_session` flipped `PLAYING` → `PAUSED`, logcat showed `AudioTrack stop → start → stop`, and the position jumped to 17 s of the next track. Not a slowdown: playback was killed at the track change.
+- `dumpsys media.audio_flinger` showed the track running as a Fast track (44.1 kHz → 48 kHz FastMixer, 5.33 ms mix period) with 9 underruns that did **not** grow over 60 s in background — so there is no sustained underrun; the failure is concentrated at the track switch.
+- Cause: `audio.preload = 'metadata'` meant every track change had to pull audio from the local HTTP server, while the WebView renderer had already been demoted to background priority. Chromium could not get data in time and stopped the track.
+
+Fixes: `preload = 'auto'` on Android, plus `setTcpNoDelay(true)`, `setSoTimeout(20s)`, a 64 KB output buffer and a 4 → 6 thread pool in the local server. Verified by 6m33s of continuous screen-off playback across 4 tracks with the page's own clock-drift probe staying at 0.2–0.5 s and no `pause` / `error` events.
+
+**Open with / share from the file manager:**
+
+- Two new intent filters on `MainActivity`: `VIEW` (`content` / `file` + `audio/*`, including `OPENABLE`) and `SEND` (`audio/*`), so "Open with" in any file manager and the system share sheet list the app.
+- The file is registered with the local server (`content://` resolved through MediaStore, or copied into the app cache when there is no real path), and the page inserts it as a temporary album at the front and plays it. `EXTRA_STREAM` is accepted both as a `Uri` and as a `String`.
+- Tested: `file://` and `content://media/...` `VIEW`, plus `SEND` with a string `EXTRA_STREAM`, cold start (process killed) and warm `onNewIntent` — all four play immediately.
+
+`WebView.setWebContentsDebuggingEnabled(true)` is on, and the page logs playback events (`play` / `waiting` / `stalled` / `error` / `ended`, plus a clock-drift probe every 15 s) to logcat under `AWPLAY`, so `adb logcat -s AWPLAY` gives a full timeline if anything misbehaves.
+
 ## What's new in v1.3.1 (Android)
 
 Shell rebuilt and signed (new `classes.dex` 45,084 bytes, APK 307,494 bytes, `versionCode 4` / `versionName 1.3.1`), bundling the same 87,755-byte `android/assets/index.html`; signed with the same `keystore.jks` as v1.3.0, so it installs straight over v1.3.0:
@@ -90,7 +110,7 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 ## Known issues
 
 - **v1.3.0 has a different signing certificate from v1.2.1.** v1.2.x was signed in another build (`CN=AlbumWall`), while v1.3.x uses the original local `keystore.jks` (`CN=Pomodoro Clock`). Android will reject installing v1.3.x over v1.2.1 — uninstall the old app first (your music files live in the system media library and are not affected). From v1.3.0 onward (including v1.3.1) the same key allows in-place updates.
-- **Occasional background-playback stutter on Android.** v1.1.1 reworked the playback path (skipping `createMediaElementSource`, pausing `requestAnimationFrame` when hidden, self-healing on `error`) and v1.2 trims rendering work further, which removes most of it, but it is not guaranteed on every device. The Android-side page is published as [`android/assets/index.html`](android/assets/index.html) so you can patch and rebuild; the shell project is not open-sourced yet.
+- **The Android background-playback stutter is fixed in v1.4.0.** The symptom was not slow playback: after ~2 minutes with the screen off — exactly when the first 2:03 track ended — `media_session` dropped from `PLAYING` to `PAUSED` and the `AudioTrack` went `stop → start → stop`. Cause: the page used `audio.preload = 'metadata'`, so every track change had to fetch audio from the local HTTP server while the WebView renderer was already pushed to background priority; Chromium gave up and stopped the track. v1.4.0 uses `preload = 'auto'` on Android, adds `TCP_NODELAY` to the local server and grows its pool from 4 to 6 threads — 6m33s of continuous screen-off playback across 4 tracks now runs without a single pause.
 - **The Windows exe releases the embedded page to a temp folder**, so it can't be re-themed without repacking. It embeds the v1.2 page (identical to `index.html`); the Android-only 120 Hz rendering work lives only in `android/assets/index.html`.
 - **The web version does not persist imported music** — browser file access is per-session by design: no index, no database, nothing written to disk.
 - **Codec support is the browser's.** mp3 / m4a / flac / wav are generally fine; anything else depends on the engine.
@@ -100,7 +120,7 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 ```
 index.html                    the whole player (web version, also served by GitHub Pages)
 windows/AlbumWall-1.2.exe     Windows launcher (100 KB, embeds the v1.2 page)
-android/AlbumWall-1.3.1.apk   Android build (120 Hz rendering + five-button notification with six matched hand-drawn icons)
+android/AlbumWall-1.4.0.apk   Android build (background-playback fix + file-manager open-with + five-button notification)
 android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo
 docs/                         screenshots
