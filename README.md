@@ -32,9 +32,9 @@
 
 | 平台 | 形态 | 文件 |
 | --- | --- | --- |
-| Windows | 100 KB 的单文件 exe，双击即用，界面交给系统里的浏览器渲染 | [`windows/AlbumWall-1.2.exe`](windows/AlbumWall-1.2.exe) |
+| Windows | 单文件 exe（约 33 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.6.exe`](windows/AlbumWall-1.6.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.5.0.apk`](android/AlbumWall-1.5.0.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.6.0.apk`](android/AlbumWall-1.6.0.apk) |
 
 三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
@@ -42,7 +42,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 
 ## 怎么用
 
-1. **Windows**：下载 `AlbumWall-1.2.exe`，双击运行。
+1. **Windows**：下载 `AlbumWall-1.6.exe`，双击运行。
 2. **网页版 / 其他系统**：下载 `index.html` 双击用浏览器打开，或者直接开[线上版](https://quu-hqy.github.io/album-wall/)。
 3. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
 4. **安卓上从文件管理器直接打开**：在任意文件管理器里点一个音频文件 →「打开方式」里会出现「我的专辑墙」，选中即播（单曲会作为一张临时专辑插到最前面）；系统分享面板里也能选它，效果一样。
@@ -86,16 +86,19 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 
 - **v1.3.x 的签名和 v1.2.1 不一样**：v1.2.x 的壳是另一次构建签的（证书 `CN=AlbumWall`），v1.3.x 用回了本机原有的 `keystore.jks`（证书 `CN=Pomodoro Clock`）。手机上如果装着 v1.2.1，直接安装会被系统拒绝，先卸载旧版再装 v1.3.x 即可（本地音乐在系统媒体库里，不受影响）；从 v1.3.0 往后（包括 v1.3.1）都用同一把密钥，可以直接覆盖升级。
 - **安卓的播放已经搬到原生层（v1.5.0）**：v1.4.0 只改了预加载和本地服务，实测播放时钟几乎不漂，但听感上仍有细碎断音——说明卡的不是媒体时钟，而是音频输出这一层。v1.5.0 按系统音乐、QQ 音乐的做法重做：解码和出声都交给应用进程里的 `MediaPlayer`，前台服务 + 音频焦点 + `setWakeMode(PARTIAL_WAKE_LOCK)`，WebView 只当界面（页面用一个同接口的 shim 替掉 `<audio>`，队列、歌词、通知逻辑一行没动）。原生解不了的格式会当场退回 `<audio>`，示例专辑那几首页面合成的曲子也仍然走 `<audio>`。
-- **exe 把内置页面释放到临时目录再打开**，所以它自己改不了界面：想换样式要改 `index.html`，或者重新打包一个 exe。它内置的页面已经同步到 v1.2（和根目录的 `index.html` 是同一份）；但安卓端特有的 120Hz 渲染优化（交替光晕、高刷降频写入 DOM 等）只在 `android/assets/index.html` 里，不在 exe 里。
-- **网页版不保存导入的音乐**，每次打开都要重新选一次文件夹。浏览器的文件访问权限是会话级的，这是刻意的取舍：不落盘、不建索引、不写数据库。
+- **exe 把内置页面释放到固定目录**：`%LOCALAPPDATA%\AlbumWall\app\index.html`，然后用 Edge/Chrome 以独立配置目录（`%LOCALAPPDATA%\AlbumWall\browser`）打开，所以曲目缓存不会和你日常浏览器的数据混在一起。想改界面就重新跑 `windows/build_exe.ps1`；安卓端特有的 120Hz 渲染优化（交替光晕、高刷降频写入 DOM 等）只在 `android/assets/index.html` 里。
+- **扫描 / 导入的结果会留在本地**：安卓扫完把曲目表写进应用私有目录 `library.json`（含每首歌的绝对路径），下次开 App 直接按路径把 token 注册回来，页面立刻画出上次的专辑墙，不再扫一遍 MediaStore；删掉的歌下次启动会被自动剔掉。网页版和 exe 把曲目表和封面缩图（320 px JPEG）写进 localStorage，重开直接恢复界面。区别是浏览器拿不到文件句柄，所以恢复出来的曲目要先「导入文件夹」重新连一次才能播——重新连的时候标签直接从缓存取，不再解析一遍。
 - **网页版的解码能力取决于浏览器**。mp3 / m4a / flac / wav 一般没问题，其他格式能不能放，看浏览器给不给面子。
 
 ## 目录
 
 ```
-windows/AlbumWall-1.2.exe     Windows 可执行版（100 KB，内置 v1.2 页面）
+windows/AlbumWall-1.6.exe     Windows 可执行版（约 33 KB，内置当前 index.html）
+windows/AlbumWall.cs          exe 的启动器源码（释放页面 + 找 Edge/Chrome 以独立配置打开）
+windows/build_exe.ps1         本机打包脚本（gzip 页面 → csc 编 winexe → 自动校验释放结果）
+windows/app.ico               exe 图标
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.5.0.apk   安卓安装包（原生 MediaPlayer 播放 + 文件管理器打开方式 + 通知栏五键）
+android/AlbumWall-1.6.0.apk   安卓安装包（原生 MediaPlayer 播放 + 通知栏五键 + 扫描缓存 + 文件管理器打开方式）
 android/assets/index.html     安卓端页面源文件（与 APK 内页面一致，含 lyr / close 指令与外部打开入口）
 android/build_apk.ps1         本机打包脚本（aapt2 → javac → d8 → zipalign → apksigner）
 docs/demo.gif                 顶部那段 10 秒演示动图
@@ -103,6 +106,27 @@ docs/                         截图
 ```
 
 ## 更新记录
+
+**2026-12-26 · v1.6.0（通知栏跟播放真正同源 + 曲目表落地，三端都不再重复扫）**
+
+安卓 APK（versionCode 7 / versionName 1.6.0，323,878 字节）、网页版 `index.html`、Windows `AlbumWall-1.6.exe` 三份一起更新。
+
+**通知栏为什么还是不同步**：v1.5.0 把出声搬到原生之后，WebView 里就不再有正在播放的媒体了——息屏后这个页面会被 Chromium 当成后台静默页降频，`setInterval` 里的位置采样和「每 5 秒推一次状态」的心跳跟着停，通知栏 / 锁屏拿到的还是几秒前的位置，切歌时甚至会停在上一次的状态。系统音乐、QQ 音乐这类播放器不是这么做的：**前台服务自己持有 PlaybackState，由播放器喂位置**，界面进程卡不卡都不影响。v1.6.0 照这个改：
+
+- `NativePlayer` 的 250 ms 位置 ticker 每 4 拍（1 秒）把真实位置和 `isPlaying()` 通过新加的 `Clock` 回调交给 `MainActivity`，再进 `PlaybackService.syncPos()`；
+- `PlaybackService` 新增 `applyState()`：只 `setPlaybackState()`（播放中带速度 1.0，由系统自己推算进度），**不重建通知**，所以通知栏不会每秒闪一下；只有播放/暂停翻转或元数据变化才走 `render()` 重建通知；
+- 播放、暂停、播完、拖动这几个瞬间由 `nativeEvent()` 立即同步，不再等页面心跳；
+- 页面侧保留原来的推送通道，但 `update()` 现在会比对标题/艺人/专辑/封面 token/播放状态，只有真变化才重建通知，纯位置变化只更新 state。
+
+**扫描结果持久化（三端）**：
+
+- 安卓：扫完把曲目表（含每首的绝对路径、时长、歌名、艺人、专辑、内嵌歌词）写到应用私有目录 `library.json`，`onPageFinished` 时先读缓存 → 按路径把 token 重新注册进 `LocalServer` → 调 `window.__restoreLib()` 让页面直接画墙。文件被删掉或改名会在这一步自动剔除并回写缓存，一首都不剩才退回全量扫描。首次安装后扫一次，之后每次打开都是秒进。
+- 网页版 / exe：曲目表 + 每张专辑 320 px 的封面缩图写进 `localStorage`（`aw_lib_v1`）；重开直接恢复专辑墙，点播放会提示先「导入文件夹」重新连一次文件——重新连的时候用文件名做键命中缓存，跳过 ID3/MP4/FLAC 的标签解析。
+- 三端都记「上次的界面」：当前第几张专辑、第几首、播放页开着没有、歌词还是曲目视图（`aw_ui_v1`），重开回到同一个位置；恢复出来的播放页是暂停状态，不会自己响。
+
+**Windows 启动器重写**：页面不再释放到 `%TEMP%`，改成 `%LOCALAPPDATA%\AlbumWall\app\index.html` 并交给 Edge/Chrome 用独立配置目录打开——file:// 的 localStorage 是按路径隔离的，路径固定下来缓存才留得住。打包脚本 `windows/build_exe.ps1` 会在编完之后自己跑一次 `/x` 释放并比对 md5，不一致就报错。
+
+**离线验证**：`node --check` 过页面脚本；用本地静态服务在内置浏览器里注入 `__restoreLib()`，核对恢复后的专辑数、标题、播放页与歌词视图、`aw_ui_v1` 回写；模拟导入两个文件，确认命中缓存标签（`缓存专辑`）的一首直接复用、没缓存的走解析；exe 编完自动比对释放出的页面 md5 与仓库 `index.html` 一致。
 
 **2026-12-26 · 安卓 v1.5.0（播放搬到原生层：MediaPlayer + 音频焦点 + 唤醒锁）**
 

@@ -592,6 +592,69 @@ else if (ext === 'flac') await readFlac(file, meta);
 return meta;
 }
 
+/* ---------- 曲目表缓存：下次打开直接回到上次的界面，不用再读一遍标签 ---------- */
+var LIB_KEY = 'aw_lib_v1', UI_KEY = 'aw_ui_v1';
+function readLib() { try { return JSON.parse(localStorage.getItem(LIB_KEY) || 'null'); } catch (e) { return null; } }
+function trackPath(e) { return (e.dir ? e.dir + '/' : '') + e.file.name; }
+function metaFromCache(c) {
+return { title: c.t, artist: c.a || '', album: c.al || '', cover: null, lyrics: c.l || '',
+track: c.n || 0, disc: c.c || 0, dur: c.d || 0, fromCache: true };
+}
+/* 封面缩成 320px 的 JPEG 存进缓存，下次打开专辑墙的长相和上次一样 */
+function thumbOf(url) {
+return new Promise(function (res) {
+if (!url) { res(''); return; }
+if (url.indexOf('data:') === 0) { res(url); return; }
+var im = new Image();
+im.onload = function () {
+try {
+var c = document.createElement('canvas'), s = Math.min(1, 320 / Math.max(im.width, im.height));
+c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+res(c.toDataURL('image/jpeg', 0.82));
+} catch (e) { res(''); }
+};
+im.onerror = function () { res(''); };
+im.src = url;
+});
+}
+async function saveLib(out, files) {
+try {
+var list = [];
+for (var i = 0; i < out.length; i++) {
+var al = out[i];
+list.push({
+title: al.title, artist: al.artist, color: al.color, cover: await thumbOf(al.cover),
+tracks: al.tracks.map(function (t) {
+return { t: t.title, a: t.artist, d: t.dur || 0, n: t.num || 0,
+l: t.raw ? String(t.raw).slice(0, 4000) : '' };
+})
+});
+}
+localStorage.setItem(LIB_KEY, JSON.stringify({ v: 1, ts: Date.now(), albums: list, files: files || {} }));
+} catch (e) { /* 存不下就算了，不影响播放 */ }
+}
+function readUI() { try { return JSON.parse(localStorage.getItem(UI_KEY) || 'null'); } catch (e) { return null; } }
+function saveUI() {
+try {
+localStorage.setItem(UI_KEY, JSON.stringify({
+ai: ai, ti: ti, view: view || '', open: player.classList.contains('show') ? 1 : 0, ts: Date.now()
+}));
+} catch (e) { }
+}
+var uiTimer = null;
+function queueSaveUI() { clearTimeout(uiTimer); uiTimer = setTimeout(saveUI, 700); }
+function applyUI(u) {
+if (!u || !albums.length) return;
+var a = Math.max(0, Math.min(albums.length - 1, u.ai | 0));
+var list = albums[a].tracks || [];
+var t = Math.max(0, Math.min(Math.max(0, list.length - 1), u.ti | 0));
+ai = a; ti = t; loadedKey = '';
+scrollToIdx(a, 'instant'); layout();
+if (u.open) openPlayer(a, t, false);
+if (u.view === 'lyr' || u.view === 'tl') setView(u.view, false);
+}
+
 /* ---------- 开场 ---------- */
 var film = $('#film');
 film.addEventListener('click', function () { film.classList.add('skip'); root.classList.add('skipped'); });
@@ -641,6 +704,7 @@ var sw = $('#swapper');
 if (first || reduce) headText(al); else { sw.classList.add('swap'); setTimeout(function () { if (active === i) { headText(al); sw.classList.remove('swap'); } }, 200); }
 setColor(al.color);
 if (imported) $('#caption').textContent = (i + 1) + ' / ' + albums.length + ' 张专辑';
+queueSaveUI();
 }
 var tick = false;
 rail.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(function () { tick = false; layout(); }); } }, { passive: true });
@@ -783,13 +847,32 @@ $('#scText').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 
 var box = v === 'lyr' ? lyrBox : v === 'tl' ? trBox : null;
 if (box) box.animate([{ opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: EASE });
 }
+queueSaveUI();
 }
 $('#lyrBtn').addEventListener('click', function () { setView(view === 'lyr' ? '' : 'lyr', true); });
 $('#tlBtn').addEventListener('click', function () { setView(view === 'tl' ? '' : 'tl', true); });
 
 /* ---------- 画面切换 ---------- */
-function trackSrc(t) { return t.src || (t._u || (t._u = demoUrl(t.seed))); }
-function ensureSrc() { var k = ai + ':' + ti; if (loadedKey !== k) { audio.src = trackSrc(curTrack()); loadedKey = k; } }
+function trackSrc(t) {
+if (t.src) return t.src;
+if (t.demo) return t._u || (t._u = demoUrl(t.seed));
+return '';
+}
+/* 从缓存还原的曲目只有标签，文件还没重新连上：拦一下，别放出示例旋律 */
+function needReconnect() {
+var t = curTrack();
+if (!t || t.demo || t.src) return false;
+toast('这些是上次导入的曲目，点右上角「导入文件夹」重新选一次同一个文件夹，标签直接从缓存来，很快就读完');
+return true;
+}
+function ensureSrc() {
+var k = ai + ':' + ti;
+if (loadedKey === k) return;
+var u = trackSrc(curTrack());
+loadedKey = k;
+if (!u) return;   /* 缓存还原但文件还没连上：先别设空 src，免得触发一次加载错误 */
+audio.src = u;
+}
 function fillPlayer() {
 var al = albums[ai], t = curTrack(), pt = $('#pTitle'), pa = $('#pArtist');
 var im = $('#pimg'); if (im.getAttribute('src') !== al.cover) im.src = al.cover; im.alt = al.title;
@@ -829,7 +912,8 @@ requestAnimationFrame(function () { player.classList.add('open'); });
 art.style.visibility = 'hidden';
 pcover.animate([{ transform: flyTransform(from, to) }, { transform: 'none' }], { duration: reduce ? 1 : 1100, easing: EASE });
 if (autoplay) initAudio();
-setTimeout(function () { ensureSrc(); if (autoplay) audio.play().catch(function () {}); }, 140);
+setTimeout(function () { if (autoplay && needReconnect()) autoplay = false; ensureSrc(); if (autoplay) audio.play().catch(function () {}); }, 140);
+queueSaveUI();
 }
 function closePlayer() {
 if (!player.classList.contains('show') || closing) return;
@@ -849,6 +933,7 @@ if (finished) return; finished = true;
 player.classList.remove('show', 'closing', 'lyr', 'tl');
 view = ''; $('#lyrBtn').setAttribute('aria-pressed', 'false'); $('#tlBtn').setAttribute('aria-pressed', 'false');
 art.style.visibility = ''; an.cancel(); closing = false;
+queueSaveUI();
 }
 an.onfinish = finish;
 setTimeout(finish, dur + 400);
@@ -858,9 +943,15 @@ var len = albums[ai].tracks.length;
 ti = (n + len) % len;
 fillPlayer();
 audio.pause(); ensureSrc();
+if (auto && needReconnect()) auto = false;
 if (auto) audio.play().catch(function () {});
+queueSaveUI();
 }
-function toggle() { initAudio(); ensureSrc(); if (audio.paused) audio.play().catch(function () {}); else audio.pause(); }
+function toggle() {
+if (needReconnect()) return;
+initAudio(); ensureSrc();
+if (audio.paused) audio.play().catch(function () {}); else audio.pause();
+}
 function prevTrack() { if (audio.currentTime > 3) { audio.currentTime = 0; updateLyr(true); } else go(ti - 1, !audio.paused); }
 $('#close').addEventListener('click', closePlayer);
 $('#play').addEventListener('click', toggle);
@@ -1025,10 +1116,18 @@ else if (isLrc(e.file)) { lrcByKey[e.dir + '/' + e.base] = e.file; if (!lrcByBas
 });
 
 var metas = new Array(audios.length), done = 0, next = 0;
+var oldLib = readLib(), fileCache = {};
+if (oldLib && oldLib.files) fileCache = oldLib.files;
+var newCache = {};
 async function worker() {
 while (next < audios.length) {
 var i = next++;
-metas[i] = await readMeta(audios[i].file);
+var p = trackPath(audios[i]);
+var hit = fileCache[p];
+if (hit && hit.t) metas[i] = metaFromCache(hit);   /* 上次读过的标签直接用，跳过解标签 */
+else metas[i] = await readMeta(audios[i].file);
+newCache[p] = { t: metas[i].title, a: metas[i].artist, al: metas[i].album, d: metas[i].dur || 0,
+n: metas[i].track || 0, c: metas[i].disc || 0, l: metas[i].lyrics && metas[i].lyrics.length < 4000 ? metas[i].lyrics : '' };
 done++; if (done % 3 === 0 || done === audios.length) toast('正在读取 ' + done + ' / ' + audios.length);
 }
 }
@@ -1063,7 +1162,7 @@ if (rec && rec !== e.dir) continue;
 g.seen[tk] = e.dir;
 var text = m.lyrics, lf = lrcByKey[e.dir + '/' + e.base] || lrcByBase[e.base];
 if (lf) { try { text = dec(new Uint8Array(await lf.arrayBuffer()), 3); } catch (err) { /* 用标签里的歌词 */ } }
-g.tracks.push({ title: m.title, artist: m.artist, src: URL.createObjectURL(e.file), dur: 0, lyr: parseLyrics(text), num: m.track, disc: m.disc, name: e.file.name });
+g.tracks.push({ title: m.title, artist: m.artist, src: URL.createObjectURL(e.file), dur: m.dur || 0, lyr: parseLyrics(text), raw: text, num: m.track, disc: m.disc, name: e.file.name });
 if (m.cover && g.covers.length < 1) g.covers.push(m.cover);
 if (m.artist) g.artists[m.artist] = (g.artists[m.artist] || 0) + 1;
 }
@@ -1097,6 +1196,7 @@ var nTracks = out.reduce(function (s, a) { return s + a.tracks.length; }, 0);
 var nLyr = out.reduce(function (s, a) { return s + a.tracks.filter(function (t) { return t.lyr; }).length; }, 0);
 toast('已导入 ' + out.length + ' 张专辑，' + nTracks + ' 首歌，' + nLyr + ' 首有歌词');
 queueDurations(gen);
+saveLib(out, newCache);   /* 曲目表 + 封面缩图留在本地，下次打开直接回到这个界面 */
 busy = false;
 }
 function queueDurations(g) {
@@ -1129,13 +1229,40 @@ entriesFromDrop(e.dataTransfer).then(function (list) { if (list.length) importEn
 });
 
 /* ---------- 启动 ---------- */
+var libCache = readLib();
+if (libCache && libCache.albums && libCache.albums.length) {
+/* 上次导入过的音乐库：曲目表和封面缩图都在本地，直接画出来，不再重新读一遍标签 */
+albums = libCache.albums.map(function (a) {
+/* 早期缓存里可能存的是 blob: 地址（重启后已经失效），这种情况按标题现画一张封面 */
+var cov = a.cover || '', col = a.color;
+if (cov.indexOf('data:') !== 0) { var g2 = drawCover(a.title, hash(a.title), a.artist || ''); cov = g2.url; if (!col) col = g2.color; }
+return {
+title: a.title, artist: a.artist || '', cover: cov, color: col || [60, 60, 70], cached: true,
+tracks: (a.tracks || []).map(function (t) {
+var tt = t.t != null ? t.t : t.title, ta = t.a != null ? t.a : t.artist;
+return { title: tt || '未命名', artist: ta || '', src: '', dur: t.d || t.dur || 0, num: t.n || t.num || 0, name: tt || '',
+lyr: t.l ? parseLyrics(t.l) : null };
+})
+};
+});
+imported = true;
+root.classList.add('skipped');
+if (film) film.style.display = 'none';
+} else {
 albums = DEMO.map(function (d, i) {
 var c = drawCover(d[0], i, d[1]), n = 0;
 return { title: d[0], artist: d[1], cover: c.url, color: c.color, demo: true, tracks: d[2].map(function (tr, k) {
 return { title: tr[0], artist: '', demo: true, seed: i * 3 + k, dur: 44, lyr: tr[1] ? { synced: true, lines: tr[1].map(function (line, q) { return { t: T[q], s: line }; }) } : null };
 }) };
 });
+}
 build();
+if (libCache) {
+applyUI(readUI());
+setTimeout(function () {
+toast('已恢复上次的音乐库 · ' + albums.length + ' 张专辑（点右上角「导入文件夹」重新连接就能播放）');
+}, 1200);
+}
 })();
 </script>
 

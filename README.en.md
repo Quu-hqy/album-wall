@@ -48,6 +48,21 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.6.0 (Android + web + Windows)
+
+Android APK (323,878 bytes, `versionCode 7` / `versionName 1.6.0`), the web `index.html` and `windows/AlbumWall-1.6.exe` all ship together.
+
+**Why the notification was still out of sync.** Once v1.5.0 moved audio into the app process, the WebView no longer plays anything — in the background Chromium treats it as a silent page and throttles its timers, so the page's position sampler and its "push state every 5 s" heartbeat stall. The notification and lock screen kept whatever they were told seconds ago, and a track change could leave the previous state behind. System music and QQ Music do not work that way: the **foreground service owns the PlaybackState and the player feeds it the position**, so a busy or throttled UI process cannot drag it behind. v1.6.0 copies that:
+
+- `NativePlayer`'s 250 ms position ticker hands the real position and `isPlaying()` to a new `Clock` callback every fourth tick (1 s), which reaches `PlaybackService.syncPos()`.
+- New `PlaybackService.applyState()` only calls `setPlaybackState()` (with speed 1.0 while playing, so the system interpolates), and **never rebuilds the notification** — no once-a-second flicker. The notification is rebuilt only when play/pause flips or metadata changes.
+- Play, pause, completion and seeks are synced immediately from `nativeEvent()` instead of waiting for a page heartbeat.
+- The page keeps its old push path, but `update()` now compares title / artist / album / cover token / playing state and only re-renders when one of them actually changed.
+
+**Library caching, on all three builds.** The Android shell writes the scanned track list (absolute path, duration, title, artist, album, embedded lyrics per track) to `library.json` in app-private storage. On `onPageFinished` it loads that first, re-registers the tokens against the real files, and calls `window.__restoreLib()` — the wall is drawn instantly, with no MediaStore pass. Missing files are dropped and the cache is rewritten; only a fully empty library falls back to a full scan. The web build and the exe store the track list plus 320 px cover thumbnails in `localStorage`; reopening restores the wall immediately, and pressing play explains that the folder has to be re-attached once (the file handles are session-scoped). Re-attaching matches files by name against the cache and skips tag parsing. All three also remember the last view — album index, track index, whether the player was open, lyrics vs. track list — and restore it paused.
+
+**Windows launcher rewritten.** The page is no longer extracted into `%TEMP%`; it goes to `%LOCALAPPDATA%\AlbumWall\app\index.html` and is opened in Edge/Chrome with a dedicated profile directory, because `file://` localStorage is scoped to the file path — a stable path is what makes the cache survive. `windows/build_exe.ps1` re-runs the exe with `/x` after compiling and compares md5 of the extracted page against the repo copy.
+
 ## What's new in v1.5.0 (Android)
 
 Shell rebuilt and signed (APK 319,782 bytes, `versionCode 6` / `versionName 1.5.0`), bundling a 95,747-byte `android/assets/index.html`; same `keystore.jks` as v1.4.0, so it installs straight over it.
@@ -128,16 +143,16 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 
 - **v1.3.0 has a different signing certificate from v1.2.1.** v1.2.x was signed in another build (`CN=AlbumWall`), while v1.3.x uses the original local `keystore.jks` (`CN=Pomodoro Clock`). Android will reject installing v1.3.x over v1.2.1 — uninstall the old app first (your music files live in the system media library and are not affected). From v1.3.0 onward (including v1.3.1) the same key allows in-place updates.
 - **Android playback moved into the native layer in v1.5.0.** v1.4.0 fixed a full stop (screen off, ~2 min in) but the page's clock probe stayed within 0.2–0.3 s of wall time with no `pause` events, while the audio still had small dropouts — so it was never the media clock, it was the audio output stage: Chromium's media pipeline runs in the WebView renderer, which the system demotes in the background, and the 44.1 kHz → 48 kHz FastMixer buffer occasionally runs dry. v1.5.0 does what every real music player does: decode and output inside the app process via `MediaPlayer`, backed by a foreground service, audio focus and `setWakeMode(PARTIAL_WAKE_LOCK)`, with the WebView reduced to UI through an `<audio>`-shaped shim. Formats MediaPlayer rejects fall back to `<audio>` on the spot, and the demo albums (synthesised WAV blobs) still use `<audio>`.
-- **The Windows exe releases the embedded page to a temp folder**, so it can't be re-themed without repacking. It embeds the v1.2 page (identical to `index.html`); the Android-only 120 Hz rendering work lives only in `android/assets/index.html`.
-- **The web version does not persist imported music** — browser file access is per-session by design: no index, no database, nothing written to disk.
+- **The Windows exe releases the embedded page to a fixed folder** — `%LOCALAPPDATA%\AlbumWall\app\index.html` — and opens it in Edge/Chrome with a dedicated profile (`%LOCALAPPDATA%\AlbumWall\browser`), so the library cache stays out of your everyday browser data. Rebuild it with `windows/build_exe.ps1`; the Android-only 120 Hz rendering work still lives only in `android/assets/index.html`.
+- **Scan / import results are cached locally.** On Android the scanned track list (with absolute paths) goes to app-private `library.json`, so the next launch re-registers the tokens from disk and paints the wall without touching MediaStore; deleted files drop out on the next start. The web build and the exe keep the track list plus 320 px cover thumbnails in `localStorage`, so the wall comes back instantly — but browsers hand out no file handles, so playback needs the folder re-attached once (tags then come from the cache, no re-parsing).
 - **Codec support is the browser's.** mp3 / m4a / flac / wav are generally fine; anything else depends on the engine.
 
 ## Repository layout
 
 ```
 index.html                    the whole player (web version, also served by GitHub Pages)
-windows/AlbumWall-1.2.exe     Windows launcher (100 KB, embeds the v1.2 page)
-android/AlbumWall-1.5.0.apk   Android build (native MediaPlayer output + file-manager open-with + five-button notification)
+windows/AlbumWall-1.6.exe     Windows launcher (~33 KB, embeds the current index.html)
+android/AlbumWall-1.6.0.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
 android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo
 docs/                         screenshots
