@@ -352,6 +352,8 @@ var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 var EASE = 'cubic-bezier(.2,.85,.25,1)';
 var rail = $('#rail'), player = $('#player'), pcover = $('#pcover');
 var audio = new Audio(); audio.preload = 'metadata';
+/* 安卓壳：本地是小 HTTP 流，多缓冲一点，后台被降频时不容易断音 */
+if (window.LocalMusic) audio.preload = 'auto';
 var albums = [], items = [], active = -1, ai = 0, ti = 0, loadedKey = '', imported = false, view = '';
 
 /* ---------- 工具 ---------- */
@@ -1446,6 +1448,24 @@ audio.addEventListener('timeupdate', function () {
 var now = Date.now();
 if (!audio.paused && now - lastStateSync >= 5000) { lastStateSync = now; playerState(); }
 });
+/* ---------- 播放事件写 logcat（tag=AWPLAY），排查后台卡顿 ---------- */
+function awlog(m) {
+try { if (window.LocalMusic && window.LocalMusic.log) window.LocalMusic.log(m); } catch (e) { }
+}
+['play', 'playing', 'pause', 'waiting', 'stalled', 'error', 'ended', 'suspend', 'abort', 'emptied',
+'loadedmetadata', 'seeking', 'seeked'].forEach(function (n) {
+audio.addEventListener(n, function () {
+awlog(n + ' t=' + (audio.currentTime || 0).toFixed(2) + ' rs=' + audio.readyState + ' ns=' + audio.networkState +
+' src=' + String(audio.currentSrc || '').slice(-16));
+});
+});
+var awT0 = 0, awC0 = 0;
+audio.addEventListener('playing', function () { awT0 = performance.now(); awC0 = audio.currentTime || 0; });
+setInterval(function () {
+if (audio.paused) return;
+var dt = (performance.now() - awT0) / 1000, dc = (audio.currentTime || 0) - awC0;
+awlog('clock dt=' + dt.toFixed(1) + ' dc=' + dc.toFixed(1) + ' lag=' + (dt - dc).toFixed(1) + ' rs=' + audio.readyState);
+}, 15000);
 /* 通知栏按钮回到页面执行 */
 window.__playerCmd = function (c) {
 if (c === 'play') {
@@ -1471,6 +1491,39 @@ ensureSrc();
 audio.currentTime = Math.max(0, parseInt(c.slice(5), 10) || 0) / 1000;
 updateLyr(true);
 }
+};
+/* ---------- 文件管理器「用专辑墙打开」/ 系统分享过来的单个音频 ---------- */
+window.__openExternal = function (json) {
+try {
+var t = JSON.parse(json);
+var albumTitle = String(t.album || '打开的文件').replace(/\s+/g, ' ').trim() || '打开的文件';
+var track = { title: t.title || '未命名', artist: t.artist || '', src: t.url, dur: t.dur || 0,
+lyr: (t.lrc ? parseLyrics(t.lrc) : null), num: t.track || 0, disc: 0, name: t.title || '' };
+var key = normAlbumKey(albumTitle), idx = -1, pos = 0;
+for (var i = 0; i < albums.length; i++) { if (normAlbumKey(albums[i].title) === key) { idx = i; break; } }
+if (idx < 0) {
+var col = null;
+try {
+if (window.LocalMusic && window.LocalMusic.colorOf && t.cover) {
+var v = window.LocalMusic.colorOf(String(t.cover).replace(/^cover\//, ''));
+if (v) col = JSON.parse(v);
+}
+} catch (e) { }
+if (!col || col.length !== 3) col = drawCover(albumTitle, hash(albumTitle), track.artist).color;
+albums.unshift({ title: albumTitle, artist: track.artist, cover: t.cover || '', color: col,
+tracks: [track], _covers: (t.cover ? [t.cover] : []), _coverIdx: 1 });
+idx = 0; imported = true; gen++; build();
+} else {
+var al = albums[idx], found = -1;
+for (var k = 0; k < al.tracks.length; k++) { if (al.tracks[k].src === track.src) { found = k; break; } }
+if (found < 0) { al.tracks.push(track); found = al.tracks.length - 1; gen++; build(); }
+pos = found;
+}
+scrollToIdx(idx, 'instant');
+layout();
+openPlayer(idx, pos, true);
+toast('正在播放：' + track.title);
+} catch (e) { toast('打开文件失败'); }
 };
 if (window.LocalMusic) {
 var sb = $('#scanBtn'); sb.hidden = false;
