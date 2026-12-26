@@ -351,9 +351,150 @@ var root = document.documentElement;
 var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 var EASE = 'cubic-bezier(.2,.85,.25,1)';
 var rail = $('#rail'), player = $('#player'), pcover = $('#pcover');
-var audio = new Audio(); audio.preload = 'metadata';
-/* 安卓壳：本地是小 HTTP 流，多缓冲一点，后台被降频时不容易断音 */
-if (window.LocalMusic) audio.preload = 'auto';
+/* ---------- 安卓原生播放：用一个走 MediaPlayer 的同接口壳替掉 <audio> ---------- */
+/* 解码和出声都在应用进程里（前台服务 + 音频焦点 + 唤醒锁），
+   WebView 只当界面；这样息屏后不会再被渲染进程的降频拖出细碎断音。 */
+function makeNativeAudio() {
+var L = window.LocalMusic, h = {}, real = null, rmode = false, badSrc = {};
+var s = { paused: true, base: 0, dur: 0, t0: 0, vol: 1, src: '', rs: 0, ns: 2 };
+function fire(t, e) {
+var a = h[t]; if (!a) return;
+for (var i = 0; i < a.length; i++) { try { a[i](e || { type: t, timeStamp: Date.now() }); } catch (x) { } }
+}
+function anchor(ms) { s.base = Math.max(0, (ms || 0) / 1000); s.t0 = performance.now(); }
+function nativeSrc(u) { return /(^|\/)audio\//.test(u || ''); }
+/* 示例专辑的曲子是页面现算出来的 WAV blob，MediaPlayer 放不了，这类源仍交给 <audio> */
+function ensureReal() {
+if (real) return real;
+real = new Audio();
+real.preload = 'auto';
+['play', 'playing', 'pause', 'ended', 'seeked', 'loadedmetadata', 'timeupdate', 'durationchange',
+'error', 'waiting', 'stalled', 'suspend', 'emptied'].forEach(function (t) {
+real.addEventListener(t, function (e) { fire(t, e); });
+});
+return real;
+}
+var api = {
+get paused() { return rmode ? (!real || real.paused) : s.paused; },
+get currentTime() {
+if (rmode) return real ? real.currentTime : s.base;
+return s.paused ? s.base : s.base + (performance.now() - s.t0) / 1000;
+},
+set currentTime(v) {
+var t = Math.max(0, +v || 0);
+anchor(t * 1000);
+if (rmode) { if (real) { try { real.currentTime = t; } catch (e) { } } return; }
+try { L.nativeSeek(Math.round(t * 1000)); } catch (e) { }
+},
+get duration() {
+if (rmode) return real && isFinite(real.duration) ? real.duration : 0;
+return s.dur > 0 ? s.dur : 0;
+},
+get volume() { return s.vol; },
+set volume(v) {
+s.vol = Math.max(0, Math.min(1, +v || 0));
+if (rmode) { if (real) { try { real.volume = s.vol; } catch (e) { } } }
+else { try { L.nativeVolume(s.vol); } catch (e) { } }
+},
+get src() { return s.src; },
+set src(v) {
+s.src = v ? String(v) : '';
+s.paused = true; s.base = 0; s.dur = 0; s.rs = 0;
+if (real && !real.paused) { try { real.pause(); } catch (e) { } }
+if (!rmode) { try { L.nativeStop(); } catch (e) { } }
+rmode = !nativeSrc(s.src) || !!badSrc[s.src];
+},
+get currentSrc() { return s.src; },
+get readyState() { return rmode ? (real ? real.readyState : 0) : s.rs; },
+get networkState() { return s.ns; },
+get error() { return null; },
+play: function () {
+var u = s.src;
+var pr = {
+then: function (f) { try { f && f(); } catch (e) { } return this; },
+catch: function () { return this; }
+};
+if (!u) return pr;
+if (!nativeSrc(u)) {
+rmode = true;
+var r = ensureReal();
+if (r.src !== u) { try { r.src = u; } catch (e) { } }
+try { r.volume = s.vol; r.play(); } catch (e) { }
+return pr;
+}
+if (badSrc[u]) {
+rmode = true;
+var r2 = ensureReal();
+try { if (r2.src !== u) r2.src = u; r2.volume = s.vol; r2.currentTime = s.base; r2.play(); } catch (e) { }
+return pr;
+}
+rmode = false;
+s.paused = false;
+s.t0 = performance.now();
+s.rs = 4;
+try { L.nativePlay(u, Math.round(s.base * 1000)); } catch (e) { }
+fire('play');
+return pr;
+},
+pause: function () {
+if (rmode) { if (real && !real.paused) { try { real.pause(); } catch (e) { } } return; }
+if (s.paused) return;
+anchor(api.currentTime * 1000);
+s.paused = true;
+try { L.nativePause(); } catch (e) { }
+fire('pause');
+},
+load: function () {
+if (rmode) { if (real) { try { real.load(); } catch (e) { } } return; }
+s.paused = true; s.base = 0; s.rs = 0;
+},
+addEventListener: function (t, f) { if (!h[t]) h[t] = []; h[t].push(f); },
+removeEventListener: function (t, f) { var a = h[t]; if (!a) return; var i = a.indexOf(f); if (i >= 0) a.splice(i, 1); }
+};
+/* 原生播放器回传的事件入口 */
+window.__nativeAudio = function (type, pos, dur, msg) {
+if (rmode) return;
+if (isFinite(dur) && dur > 0) {
+var d = dur / 1000, changed = Math.abs(s.dur - d) > 0.4;
+s.dur = d;
+if (changed) fire('durationchange');
+}
+if (isFinite(pos) && pos >= 0) anchor(pos);
+if (type === 'playing') { s.paused = false; s.t0 = performance.now(); s.rs = 4; fire('play'); fire('playing'); }
+else if (type === 'pause') { if (!s.paused) { s.paused = true; fire('pause'); } }
+else if (type === 'ended') { s.paused = true; if (s.dur > 0) anchor(s.dur * 1000); fire('pause'); fire('ended'); }
+else if (type === 'error') {
+s.paused = true;
+s.rs = 0;
+/* 原生解不了的格式：这首改用 <audio>，不影响下次 */
+badSrc[s.src] = 1;
+rmode = true;
+var rf = ensureReal();
+try { rf.src = s.src; rf.volume = s.vol; if (s.base > 0) rf.currentTime = s.base; rf.play(); } catch (e) { }
+fire('play');
+}
+else if (type === 'loadedmetadata') { s.rs = 1; fire('loadedmetadata'); }
+else if (type === 'seeked') { fire('seeked'); }
+else if (type === 'waiting') { fire('waiting'); }
+};
+/* 位置采样：500ms 一次，界面上的进度/歌词靠它对齐到真实播放位置 */
+setInterval(function () {
+if (rmode || s.paused) return;
+try {
+var p = L.nativePos();
+if (p >= 0) anchor(p);
+var d = L.nativeDur();
+if (d > 0 && Math.abs(d / 1000 - s.dur) > 0.4) { s.dur = d / 1000; fire('durationchange'); }
+} catch (e) { }
+fire('timeupdate');
+}, 500);
+return api;
+}
+var audio = new Audio();
+try {
+if (window.LocalMusic && window.LocalMusic.nativeReady && window.LocalMusic.nativeReady()) audio = makeNativeAudio();
+} catch (e) { /* 拿不到原生播放器就退回 <audio> */ }
+if (audio instanceof HTMLAudioElement) audio.preload = 'auto';
 var albums = [], items = [], active = -1, ai = 0, ti = 0, loadedKey = '', imported = false, view = '';
 
 /* ---------- 工具 ---------- */
@@ -778,6 +919,7 @@ var sw = $('#swapper');
 if (first || reduce) headText(al); else { sw.classList.add('swap'); setTimeout(function () { if (active === i) { headText(al); sw.classList.remove('swap'); } }, 200); }
 setColor(al.color);
 if (imported) $('#caption').textContent = (i + 1) + ' / ' + albums.length + ' 张专辑';
+queueSaveUI();
 }
 var tick = false;
 rail.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(function () { tick = false; layout(); }); } }, { passive: true });
@@ -926,6 +1068,7 @@ $('#scText').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 
 var box = v === 'lyr' ? lyrBox : v === 'tl' ? trBox : null;
 if (box) box.animate([{ opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: EASE });
 }
+queueSaveUI();
 }
 $('#lyrBtn').addEventListener('click', function () { setView(view === 'lyr' ? '' : 'lyr', true); });
 $('#tlBtn').addEventListener('click', function () { setView(view === 'tl' ? '' : 'tl', true); });
@@ -988,6 +1131,7 @@ playAudio();
 } else {
 ensureSrc();
 }
+queueSaveUI();
 }
 function closePlayer() {
 if (!player.classList.contains('show') || closing) return;
@@ -1007,6 +1151,7 @@ if (finished) return; finished = true;
 player.classList.remove('show', 'closing', 'lyr', 'tl');
 view = ''; $('#lyrBtn').setAttribute('aria-pressed', 'false'); $('#tlBtn').setAttribute('aria-pressed', 'false');
 art.style.visibility = ''; an.cancel(); closing = false;
+queueSaveUI();
 }
 an.onfinish = finish;
 setTimeout(finish, dur + 400);
@@ -1023,6 +1168,7 @@ retryKey = '';
 fillPlayer();
 audio.pause(); ensureSrc();
 if (auto) playAudio();
+queueSaveUI();
 }
 function toggle() { initAudio(); ensureSrc(); if (audio.paused) playAudio(); else audio.pause(); }
 function prevTrack() { if (audio.currentTime > 3) { audio.currentTime = 0; updateLyr(true); } else go(ti - 1, !audio.paused); }
@@ -1332,7 +1478,8 @@ return (t || '').toLowerCase();
 function normTrackKey(t) {
 return String(t || '').replace(/[\u2018\u2019\u0060\u00B4]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
 }
-function importLocalTracks(list) {
+function importLocalTracks(list, opts) {
+opts = opts || {};
 if (!list || !list.length) { toast('没有找到本地音乐'); return; }
 var groups = {}, order = [];
 list.forEach(function (t) {
@@ -1398,13 +1545,59 @@ audio.pause(); loadedKey = ''; retryKey = ''; closeSheet();
 root.classList.add('skipped');   /* 扫描完成后封面立即升起，不再等开场时长 */
 albums = out; imported = true; gen++; build();
 var n = out.reduce(function (s, a) { return s + a.tracks.length; }, 0);
-toast('已扫描 ' + out.length + ' 张专辑，' + n + ' 首歌');
-queueDurations(gen);
+if (opts.silent) toast('已恢复上次的专辑墙 · ' + out.length + ' 张 / ' + n + ' 首');
+else toast('已扫描 ' + out.length + ' 张专辑，' + n + ' 首歌');
+if (opts.restore) applyUI(readUI());
+if (!window.LocalMusic) saveLibCache(out);   /* 网页/桌面版：曲目表留在本地，下次打开直接还原 */
+if (!opts.silent) queueDurations(gen);
 });
 }
 window.__localMusic = function (json) {
 try { var d = JSON.parse(json); importLocalTracks(d.tracks || d); }
 catch (e) { toast('扫描结果读取失败'); }
+};
+/* ---------- 上次的界面：回到哪张专辑、哪首、播放页开着没有 ---------- */
+function readUI() {
+try { return JSON.parse(localStorage.getItem('aw_ui') || 'null'); } catch (e) { return null; }
+}
+function saveUI() {
+try {
+localStorage.setItem('aw_ui', JSON.stringify({
+ai: ai, ti: ti, view: view || '', open: player.classList.contains('show') ? 1 : 0, ts: Date.now()
+}));
+} catch (e) { }
+}
+var uiTimer = null;
+function queueSaveUI() { clearTimeout(uiTimer); uiTimer = setTimeout(saveUI, 700); }
+function applyUI(u) {
+if (!u || !albums.length) return;
+var a = Math.max(0, Math.min(albums.length - 1, u.ai | 0));
+var list = albums[a].tracks || [];
+var t = Math.max(0, Math.min(Math.max(0, list.length - 1), u.ti | 0));
+ai = a; ti = t; loadedKey = '';
+scrollToIdx(a, 'instant'); layout();
+if (u.open) openPlayer(a, t, false);
+if (u.view === 'lyr' || u.view === 'tl') setView(u.view, false);
+}
+/* 网页/桌面版没有原生缓存，曲目表只能放 localStorage；安卓有原生缓存，这里跳过 */
+function saveLibCache(out) {
+try {
+var list = [];
+out.forEach(function (al) {
+al.tracks.forEach(function (t) {
+var o = { title: t.title, artist: t.artist, album: al.title, dur: t.dur || 0, track: t.num || 0,
+url: t.src || '', cover: al.cover || '', p: t._p || '' };
+if (t.lyr && t.lyr.lines) o.lrc = t.lyr.raw || '';
+list.push(o);
+});
+});
+localStorage.setItem('aw_lib', JSON.stringify({ v: 1, ts: Date.now(), tracks: list }));
+} catch (e) { }
+}
+/* 安卓壳还原缓存：原生已经按路径把 token 注册好了，这里只管画界面 + 回到上次位置 */
+window.__restoreLib = function (json) {
+try { var d = JSON.parse(json); importLocalTracks(d.tracks || d, { silent: true, restore: true }); }
+catch (e) { toast('上次的曲目表读取失败'); }
 };
 window.__localScanMsg = function (m) { toast(m); };
 var scanGuard = null;
