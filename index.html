@@ -624,7 +624,7 @@ var list = [];
 for (var i = 0; i < out.length; i++) {
 var al = out[i];
 list.push({
-title: al.title, artist: al.artist, color: al.color, cover: await thumbOf(al.cover),
+title: al.title, artist: al.artist, color: al.color, cover: await thumbOf(al.cover), gen: al.gen ? 1 : 0,
 tracks: al.tracks.map(function (t) {
 return { t: t.title, a: t.artist, d: t.dur || 0, n: t.num || 0,
 l: t.raw ? String(t.raw).slice(0, 4000) : '' };
@@ -1118,9 +1118,9 @@ else if (isLrc(e.file)) { lrcByKey[e.dir + '/' + e.base] = e.file; if (!lrcByBas
 var metas = new Array(audios.length), done = 0, next = 0;
 var oldLib = readLib(), fileCache = {}, oldCovers = {};
 if (oldLib && oldLib.files) fileCache = oldLib.files;
-/* 上次存下来的专辑缩图：blob: 地址重开就失效了，只认 data: */
+/* 上次存下来的专辑缩图：blob: 地址重开就失效了，只认 data:；现画的占位图（gen）也不算 */
 if (oldLib && oldLib.albums) oldLib.albums.forEach(function (a) {
-if (a && a.cover && a.cover.indexOf('data:') === 0) oldCovers[normAlbum(a.title)] = { cover: a.cover, color: a.color || null };
+if (a && !a.gen && a.cover && a.cover.indexOf('data:') === 0) oldCovers[normAlbum(a.title)] = { cover: a.cover, color: a.color || null };
 });
 var newCache = {};
 async function worker() {
@@ -1190,12 +1190,9 @@ var list = imgsByDir[gr.dir] || [], pref = list.filter(function (f) { return /^(
 var cover = null, color = null, blob = pref || gr.covers[0];
 if (blob) { try { var url = URL.createObjectURL(blob), im = await loadImg(url); cover = url; color = avgColor(im); } catch (err) { cover = null; } }
 /* 曲目标签是命中缓存的话，这里拿不到内嵌封面（缓存里只存了文本字段）：
-   先用上次存下来的专辑缩图，没有再单独从这张专辑的第一首里读一次封面。
-   封面是按专辑来的，只多读每张专辑一个文件，不会再解析整张专辑。 */
-if (!cover) {
-var oc = oldCovers[normAlbum(gr.title)];
-if (oc) { cover = oc.cover; color = oc.color || null; }
-}
+   直接把这张专辑的第一首读一次封面——真封面永远优先，缓存缩图只当替补。
+   封面是按专辑来的，一次导入最多多读「专辑数」个文件，不会再解析整张专辑。 */
+var genCover = false;
 if (!cover && gr.firstFile) {
 try {
 var mm = await readMeta(gr.firstFile);
@@ -1205,8 +1202,12 @@ cover = u2; color = avgColor(im2);
 }
 } catch (err) { }
 }
-if (!cover) { var gen2 = drawCover(gr.title, hash(gr.title), artist); cover = gen2.url; color = gen2.color; }
-out.push({ title: gr.title, artist: artist, cover: cover, color: color, tracks: gr.tracks });
+if (!cover) {
+var oc = oldCovers[normAlbum(gr.title)];
+if (oc) { cover = oc.cover; color = oc.color || null; }
+}
+if (!cover) { var gen2 = drawCover(gr.title, hash(gr.title), artist); cover = gen2.url; color = gen2.color; genCover = true; }
+out.push({ title: gr.title, artist: artist, cover: cover, color: color, gen: genCover, tracks: gr.tracks });
 }
 out.sort(function (a, b) { return a.title.localeCompare(b.title, 'zh', { numeric: true }); });
 
@@ -1254,10 +1255,10 @@ if (libCache && libCache.albums && libCache.albums.length) {
 /* 上次导入过的音乐库：曲目表和封面缩图都在本地，直接画出来，不再重新读一遍标签 */
 albums = libCache.albums.map(function (a) {
 /* 早期缓存里可能存的是 blob: 地址（重启后已经失效），这种情况按标题现画一张封面 */
-var cov = a.cover || '', col = a.color;
-if (cov.indexOf('data:') !== 0) { var g2 = drawCover(a.title, hash(a.title), a.artist || ''); cov = g2.url; if (!col) col = g2.color; }
+var cov = a.cover || '', col = a.color, gone = !!a.gen;
+if (cov.indexOf('data:') !== 0) { var g2 = drawCover(a.title, hash(a.title), a.artist || ''); cov = g2.url; if (!col) col = g2.color; gone = true; }
 return {
-title: a.title, artist: a.artist || '', cover: cov, color: col || [60, 60, 70], cached: true,
+title: a.title, artist: a.artist || '', cover: cov, color: col || [60, 60, 70], cached: true, gen: gone,
 tracks: (a.tracks || []).map(function (t) {
 var tt = t.t != null ? t.t : t.title, ta = t.a != null ? t.a : t.artist;
 return { title: tt || '未命名', artist: ta || '', src: '', dur: t.d || t.dur || 0, num: t.n || t.num || 0, name: tt || '',
@@ -1279,7 +1280,7 @@ return { title: tr[0], artist: '', demo: true, seed: i * 3 + k, dur: 44, lyr: tr
 build();
 if (libCache) {
 applyUI(readUI());
-var noArt = libCache.albums.filter(function (a) { return !a.cover || a.cover.indexOf('data:') !== 0; }).length;
+var noArt = libCache.albums.filter(function (a) { return a.gen || !a.cover || a.cover.indexOf('data:') !== 0; }).length;
 setTimeout(function () {
 toast(noArt ? ('已恢复上次的音乐库 · ' + albums.length + ' 张专辑（其中 ' + noArt + ' 张的封面要重新导入一次才会显示）')
 : ('已恢复上次的音乐库 · ' + albums.length + ' 张专辑（点右上角「导入文件夹」重新连接就能播放）'));
