@@ -32,7 +32,7 @@
 
 | 平台 | 形态 | 文件 |
 | --- | --- | --- |
-| Windows | 单文件 exe（约 33 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.6.1.exe`](windows/AlbumWall-1.6.1.exe) |
+| Windows | 单文件 exe（约 33 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.7.0.exe`](windows/AlbumWall-1.7.0.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
 | Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.6.0.apk`](android/AlbumWall-1.6.0.apk) |
 
@@ -42,7 +42,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 
 ## 怎么用
 
-1. **Windows**：下载 `AlbumWall-1.6.1.exe`，双击运行。
+1. **Windows**：下载 `AlbumWall-1.7.0.exe`，双击运行。
 2. **网页版 / 其他系统**：下载 `index.html` 双击用浏览器打开，或者直接开[线上版](https://quu-hqy.github.io/album-wall/)。
 3. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
 4. **安卓上从文件管理器直接打开**：在任意文件管理器里点一个音频文件 →「打开方式」里会出现「我的专辑墙」，选中即播（单曲会作为一张临时专辑插到最前面）；系统分享面板里也能选它，效果一样。
@@ -59,6 +59,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 | 播放 / 暂停 | 空格，或点播放键 | 点播放键 |
 | 歌词 / 曲目 | `L` / `T`，或右上角两个按钮 | 右上角两个按钮 |
 | 返回 | `Esc` | 左上角 ×，或系统返回键 |
+| 全屏 / 退出全屏 | `F`（exe 双击启动本来就是全屏窗口） | 系统手势 |
 
 滚轮是有方向的：在首页一格换一张专辑，进了播放页一格换一首歌；光标落在歌词或曲目列表里时，滚轮照常滚动列表，不会误切歌。
 
@@ -93,7 +94,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 ## 目录
 
 ```
-windows/AlbumWall-1.6.1.exe     Windows 可执行版（约 33 KB，内置当前 index.html）
+windows/AlbumWall-1.7.0.exe     Windows 可执行版（约 33 KB，内置当前 index.html）
 windows/AlbumWall.cs          exe 的启动器源码（释放页面 + 找 Edge/Chrome 以独立配置打开）
 windows/build_exe.ps1         本机打包脚本（gzip 页面 → csc 编 winexe → 自动校验释放结果）
 windows/app.ico               exe 图标
@@ -106,6 +107,21 @@ docs/                         截图
 ```
 
 ## 更新记录
+
+**2026-12-28 · v1.7.0（全屏启动回来了 + 导入之后仍停在上次那个界面）**
+
+Windows `AlbumWall-1.7.0.exe`（34,304 字节）与网页版 `index.html` 一起更新；安卓端不受影响，APK 仍是 1.6.0。
+
+**全屏没了**：v1.6.0 重写启动器时漏掉了 `--start-fullscreen`，所以双击 exe 只会开一个普通大小的窗口。这一版把它加回去，冷启动就是全屏；页面里另外加了 `F` 键切换全屏（`Esc` 退出），浏览器里打开 `index.html` 也能全屏了。
+
+顺带修了两个会让「新装的 exe 好像没生效」的坑：
+
+- 启动器之前没写程序集版本，`AssemblyVersion` 一直是 `0.0.0.0`，而它用这个版本号当「页面解压戳」——版本号不变就不会替换 `%LOCALAPPDATA%\AlbumWall\app\index.html`，升级后可能继续跑上一版的页面。现在打包脚本按版本号写入 `AssemblyVersion`（1.7.0.0），换版本必定重新解压；
+- 如果旧的专辑墙窗口还开着，再双击 exe 只会把 URL 交给已经存在的浏览器进程，`--start-fullscreen` 不生效。先关掉旧窗口再启动，全屏才会生效。
+
+**导入之后不是上次的播放界面**：`importEntries()` 结尾只做了 `build()`，没有恢复上次的界面状态，所以一导入就被丢回封面墙。现在导入结束后会调用 `applyUI(readUI())`，回到上次离开的位置：同一张专辑、同一首、播放页开着就还开着，`词` / `曲目` 视图也照旧（仍为暂停状态，不会自己响）。
+
+**验证**：本地静态服务注入一份 3 张专辑的 `aw_lib_v1` + `aw_ui_v1`（第 2 张、第 2 首、歌词视图、播放页打开），重开确认恢复正确；再模拟导入 1 个文件，导入后播放页仍然开着、视图仍是歌词；新 exe 编完自动比对释放页面 md5 与仓库 `index.html` 一致（`180FA501…`），并实测冷启动窗口尺寸 1707×1066 与屏幕 1707×1067 一致，即真全屏。
 
 **2026-12-27 · v1.6.1（修桌面端封面全部变成代码画的占位图）**
 
