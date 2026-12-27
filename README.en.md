@@ -48,6 +48,20 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.6.1 (Windows + web)
+
+`windows/AlbumWall-1.6.1.exe` (33,792 bytes) plus the web `index.html`. The Android page and features are unchanged, so the APK stays at 1.6.0.
+
+**Symptom.** After installing 1.6.0 and using it once, re-importing the same folder turned every album cover into the gradient placeholder drawn by `drawCover()`; not a single real cover survived.
+
+**Cause.** The track-table cache added in v1.6.0 stored text fields only (title, artist, album, duration, lyrics) — **no artwork**. `metaFromCache()` returns `cover: null`, and because a cache hit skips parsing the file entirely, no embedded artwork was ever collected, so every album group had an empty cover list and fell through to the generated placeholder. `saveLib()` then wrote that placeholder back as the album cover, making the damage permanent. First import after a cache wipe looked fine; every import afterwards had no artwork.
+
+**Fix (artwork path only).**
+
+- The cache now also keeps each album group's first file (`firstFile`) and the `data:`-URL album thumbnails saved last time (`blob:` URLs die on reload and are ignored).
+- Covers resolve in four steps: folder artwork → embedded artwork collected during parsing → the previously saved thumbnail → **read the artwork of that album's first track once** → `drawCover()` as the last resort. Artwork is per-album, so an import reads at most one extra file per album instead of re-parsing the whole library.
+- On restore, if a cached cover is not a `data:` URL (a stale address left by older versions), the toast says how many covers will come back after one re-import, instead of leaving the generated placeholders looking intentional.
+
 ## What's new in v1.6.0 (Android + web + Windows)
 
 Android APK (323,878 bytes, `versionCode 7` / `versionName 1.6.0`), the web `index.html` and `windows/AlbumWall-1.6.exe` all ship together.
@@ -151,7 +165,7 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 
 ```
 index.html                    the whole player (web version, also served by GitHub Pages)
-windows/AlbumWall-1.6.exe     Windows launcher (~33 KB, embeds the current index.html)
+windows/AlbumWall-1.6.1.exe     Windows launcher (~33 KB, embeds the current index.html)
 android/AlbumWall-1.6.0.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
 android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo
