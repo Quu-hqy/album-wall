@@ -48,6 +48,21 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.7.1 (Windows + web)
+
+`windows/AlbumWall-1.7.1.exe` (35,328 bytes) plus the web `index.html`. Android is untouched this round; the APK stays at 1.6.0.
+
+Eight paper cuts found by actually using it on a 53-album, 476-file library, then fixed:
+
+- **Re-import landed on the wrong album.** The saved UI only stored an index (`ai`); once the album count or order shifted (54 → 53 here) index 48 pointed at a different record. `aw_ui_v1` now also stores an album identity `ak` (title + artist) and restores by identity first, index second.
+- **The time readout sat at `-0:00`.** Track durations arrive only while playing or probing metadata and used to live in memory only, so a restart lost them. They are now persisted in a small `aw_dur_v1` map ("album|track → seconds", ~10 KB, no rewrite of the multi-MB cover cache); when a duration is genuinely unknown the label shows `--:--` instead of `-0:00`.
+- **Toasts covered the controls.** They were bottom-centred, which on the player page means the seek bar plus prev/play/next, and on the wall the `48 / 53` caption. Toasts are now top-centred, clear of everything.
+- **The first row of the album sheet was chopped in half** when the list auto-scrolled to the current album. The scroll container now has a gradient mask that only fades in from the top once the list is actually scrolled.
+- Faster sheet entrance (0.5s → 0.32s, row cascade 35ms → 18ms).
+- The title now shrinks itself until the footer fits, so narrow windows no longer push the play button off-screen.
+- Edge's "translate this page?" bubble is suppressed by `--disable-features=Translate,TranslateUI --lang=zh-CN` plus `lang="zh-CN" translate="no"` on the page.
+- `Esc` reliably leaves fullscreen: the key handler now exits explicitly instead of letting the page swallow it.
+
 ## What's new in v1.7.0 (Windows + web)
 
 `windows/AlbumWall-1.7.0.exe` (34,304 bytes) plus the web `index.html`. Android is unaffected; the APK stays at 1.6.0.
@@ -175,7 +190,7 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 
 ```
 index.html                    the whole player (web version, also served by GitHub Pages)
-windows/AlbumWall-1.7.0.exe     Windows launcher (~33 KB, embeds the current index.html)
+windows/AlbumWall-1.7.1.exe     Windows launcher (~35 KB, embeds the current index.html)
 android/AlbumWall-1.6.0.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
 android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo

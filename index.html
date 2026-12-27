@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               :root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>html,body{overflow:hidden!important;scrollbar-width:none}body::-webkit-scrollbar,html::-webkit-scrollbar{width:0;height:0;display:none}.page{box-sizing:border-box}</style></head><body>
+<!doctype html><html lang="zh-CN" translate="no"><head><meta charset=utf8><meta name="google" content="notranslate"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               :root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>html,body{overflow:hidden!important;scrollbar-width:none}body::-webkit-scrollbar,html::-webkit-scrollbar{width:0;height:0;display:none}.page{box-sizing:border-box}</style></head><body>
 <title>我的专辑墙</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
@@ -84,12 +84,13 @@ button, label, .item, .row, .tr, .ln { touch-action: manipulation; }
 .pill:active { transform: scale(.96); }
 .caption { margin: 0; font-size: .8rem; color: var(--dim); min-height: 1.2em; font-variant-numeric: tabular-nums; text-align: center; }
 
-.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); z-index: 70; max-width: min(92vw, 460px); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; padding: 11px 18px; border-radius: 999px; background: rgba(44,44,46,.82); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); font-size: .86rem; text-align: center; transition: opacity .35s, transform .45s var(--ease); }
+/* 提示条放顶部居中：底部是播放键/进度条/说明文字，放下面一定会挡住控件 */
+.toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); z-index: 70; max-width: min(92vw, 460px); transform: translate(-50%, -14px); opacity: 0; pointer-events: none; padding: 11px 18px; border-radius: 999px; background: rgba(44,44,46,.82); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); font-size: .86rem; text-align: center; transition: opacity .35s, transform .45s var(--ease); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 /* 专辑列表 */
 .sheet { position: fixed; inset: 0; z-index: 40; display: none; background: #000; padding: env(safe-area-inset-top, 0px) max(20px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(20px, env(safe-area-inset-left, 0px)); }
-.sheet.show { display: block; animation: sheetIn .5s var(--ease) both; }
+.sheet.show { display: block; animation: sheetIn .32s var(--ease) both; }
 @keyframes sheetIn { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 .sh { width: min(100%, 720px); height: 100%; margin: 0 auto; display: flex; flex-direction: column; }
 .sh-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 52px 0 14px; }
@@ -97,12 +98,14 @@ button, label, .item, .row, .tr, .ln { touch-action: manipulation; }
 .sh-head p { margin: 6px 0 0; color: var(--dim); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .search { width: 100%; box-sizing: border-box; border: 0; border-radius: 10px; background: rgba(255,255,255,.1); color: var(--fg); font: inherit; font-size: .95rem; padding: 11px 14px; margin-bottom: 6px; }
 .search::placeholder { color: var(--dim); }
-.rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 30px; }
+.rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 30px; scroll-padding: 8px 0; -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent 100%); mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent 100%); }
+/* 列表滚动到中间时，被切掉一半的那一行从顶部淡出，而不是硬生生裁一刀 */
+.rows.cut { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 56px, #000 calc(100% - 34px), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 56px, #000 calc(100% - 34px), transparent 100%); }
 .rows::-webkit-scrollbar { display: none; }
 .row { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid rgba(255,255,255,.09); background: none; padding: 11px 6px; cursor: pointer; transition: background .2s; }
 .row:hover { background: rgba(255,255,255,.06); }
 .row.cur { background: rgba(255,255,255,.09); }
-.rows.anim .row { animation: rise .6s var(--ease) both; animation-delay: calc(var(--n, 0) * .035s); }
+.rows.anim .row { animation: rise .42s var(--ease) both; animation-delay: calc(var(--n, 0) * .018s); }
 .row img { width: 60px; height: 60px; border-radius: 5px; object-fit: cover; display: block; box-shadow: 0 6px 16px -6px rgba(0,0,0,.8), 0 0 0 .5px rgba(255,255,255,.14); }
 .row .rn { font-size: 1.12rem; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .row .ra { margin-top: 2px; color: var(--dim); font-size: .86rem; overflow-wrap: anywhere; }
@@ -635,18 +638,46 @@ localStorage.setItem(LIB_KEY, JSON.stringify({ v: 1, ts: Date.now(), albums: lis
 } catch (e) { /* 存不下就算了，不影响播放 */ }
 }
 function readUI() { try { return JSON.parse(localStorage.getItem(UI_KEY) || 'null'); } catch (e) { return null; } }
+/* 专辑身份用「标题 + 艺人」，不用序号：重选文件夹后专辑数/顺序可能变，序号会把界面落到别的专辑上 */
+function albumKey(al) { return al ? (String(al.title || '') + '\u0001' + String(al.artist || '')).replace(/\s+/g, ' ').trim().toLowerCase() : ''; }
+function albumIdx(k) { if (!k) return -1; for (var i = 0; i < albums.length; i++) if (albumKey(albums[i]) === k) return i; return -1; }
 function saveUI() {
 try {
 localStorage.setItem(UI_KEY, JSON.stringify({
-ai: ai, ti: ti, view: view || '', open: player.classList.contains('show') ? 1 : 0, ts: Date.now()
+ai: ai, ak: albumKey(albums[ai]), ti: ti, view: view || '', open: player.classList.contains('show') ? 1 : 0, ts: Date.now()
 }));
 } catch (e) { }
 }
 var uiTimer = null;
 function queueSaveUI() { clearTimeout(uiTimer); uiTimer = setTimeout(saveUI, 700); }
+
+/* ---------- 时长补丁 ----------
+   曲目时长是播放/读元数据时才拿到的，整份缓存重写太贵（封面图几 MB），
+   所以单独存一张「专辑|曲目 → 秒」的小表：下次打开进度条就有总时长，不再显示 --:-- */
+var DUR_KEY = 'aw_dur_v1', durMap = null, durT = null;
+function readDur() {
+if (durMap) return durMap;
+try { durMap = JSON.parse(localStorage.getItem(DUR_KEY) || '{}') || {}; } catch (e) { durMap = {}; }
+return durMap;
+}
+function durK(al, t) { return String(al || '').replace(/\s+/g, ' ').trim().toLowerCase() + '\u0001' + String(t || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+function noteDur(alTitle, trTitle, d) {
+if (!(d > 0) || !alTitle || !trTitle) return;
+var m = readDur(), k = durK(alTitle, trTitle);
+if (Math.abs((m[k] || 0) - d) < 1) return;
+m[k] = Math.round(d * 10) / 10;
+clearTimeout(durT);
+durT = setTimeout(function () { try { localStorage.setItem(DUR_KEY, JSON.stringify(m)); } catch (e) { } }, 1200);
+}
+function fillDur(al) {
+var m = readDur();
+(al.tracks || []).forEach(function (t) { if (!(t.dur > 0)) { var v = m[durK(al.title, t.title)]; if (v > 0) t.dur = v; } });
+return al;
+}
 function applyUI(u) {
 if (!u || !albums.length) return;
-var a = Math.max(0, Math.min(albums.length - 1, u.ai | 0));
+var a = albumIdx(u.ak);
+if (a < 0) a = Math.max(0, Math.min(albums.length - 1, u.ai | 0));
 var list = albums[a].tracks || [];
 var t = Math.max(0, Math.min(Math.max(0, list.length - 1), u.ti | 0));
 ai = a; ti = t; loadedKey = '';
@@ -695,7 +726,12 @@ function albumSub(al) { return (al.artist ? al.artist + ' · ' : '') + al.tracks
 function headText(al) {
 var h = $('#hTitle'), a = $('#hArtist');
 h.textContent = al.title; a.textContent = albumSub(al);
-fit(h, al.title, Math.min(128, innerHeight * .125), 30);
+var px = fit(h, al.title, Math.min(128, innerHeight * .125), 30);
+/* 窗口窄、标题折成三行时会把底下的播放键顶出屏幕：按“底栏是否出界”再收一档字号 */
+var foot = document.querySelector('.foot'), guard = 0;
+while (foot && foot.getBoundingClientRect().bottom > innerHeight - 2 && px > 24 && guard++ < 20) {
+px *= .95; h.style.fontSize = px + 'px';
+}
 }
 function setActive(i) {
 var first = active < 0; active = i;
@@ -741,11 +777,13 @@ searchEl.value = ''; buildSheet('');
 rowsEl.classList.add('anim'); setTimeout(function () { rowsEl.classList.remove('anim'); }, 1200);
 sheet.classList.add('show'); sheet.setAttribute('aria-hidden', 'false');
 var cur = rowsEl.querySelector('.row.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
+rowsEl.classList.toggle('cut', rowsEl.scrollTop > 4);
 }
 function closeSheet() { sheet.classList.remove('show'); sheet.setAttribute('aria-hidden', 'true'); }
 $('#albumsBtn').addEventListener('click', openSheet);
 $('#shClose').addEventListener('click', closeSheet);
 searchEl.addEventListener('input', function () { buildSheet(searchEl.value); });
+rowsEl.addEventListener('scroll', function () { rowsEl.classList.toggle('cut', rowsEl.scrollTop > 4); }, { passive: true });
 
 /* ---------- 音频与光晕 ---------- */
 var actx = null, analyser = null, freq = null, raf = 0, halo = $('#halo');
@@ -862,7 +900,7 @@ return '';
 function needReconnect() {
 var t = curTrack();
 if (!t || t.demo || t.src) return false;
-toast('这些是上次导入的曲目，点右上角「导入文件夹」重新选一次同一个文件夹，标签直接从缓存来，很快就读完');
+toast('上次的曲目还没连上文件：点右上角「导入文件夹」选一次同一个文件夹就能播放');
 return true;
 }
 function ensureSrc() {
@@ -963,7 +1001,7 @@ audio.addEventListener('ended', function () {
 if (ti < albums[ai].tracks.length - 1) go(ti + 1, true); else go(0, false);
 });
 audio.addEventListener('seeked', function () { updateLyr(false); });
-audio.addEventListener('loadedmetadata', function () { if (isFinite(audio.duration) && audio.duration > 0) { var t = curTrack(); if (!t.dur) { t.dur = audio.duration; refreshDurations(); } } });
+audio.addEventListener('loadedmetadata', function () { if (isFinite(audio.duration) && audio.duration > 0) { var t = curTrack(); if (!t.dur) { t.dur = audio.duration; if (albums[ai]) noteDur(albums[ai].title, t.title, audio.duration); refreshDurations(); } } });
 /* 进度条：点击跳转，按住拖动，方向键快进快退 */
 var seekEl = $('#seek'), skTrack = $('#skTrack'), skDrag = false, skP = 0;
 function fmtT(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
@@ -973,7 +1011,7 @@ seekEl.style.setProperty('--p', p);
 seekEl.setAttribute('aria-valuenow', Math.round(p * 100));
 seekEl.setAttribute('aria-valuetext', fmtT(cur) + ' / ' + fmtT(d));
 $('#tCur').textContent = fmtT(cur);
-$('#tLeft').textContent = '-' + fmtT(Math.max(0, d - cur));
+$('#tLeft').textContent = d > 0 ? '-' + fmtT(Math.max(0, d - cur)) : '--:--';
 }
 function syncSeek() {
 if (skDrag) return;
@@ -1075,6 +1113,7 @@ else if (e.key === 'ArrowLeft') prevTrack();
 else if (e.key === 'l' || e.key === 'L') setView(view === 'lyr' ? '' : 'lyr', true);
 else if (e.key === 't' || e.key === 'T') setView(view === 'tl' ? '' : 'tl', true);
 } else {
+if (e.key === 'Escape' && (document.fullscreenElement || document.webkitFullscreenElement)) { e.preventDefault(); toggleFullscreen(); return; }
 if (e.key === 'ArrowRight') scrollToIdx(Math.min(albums.length - 1, active + 1), 'smooth');
 else if (e.key === 'ArrowLeft') scrollToIdx(Math.max(0, active - 1), 'smooth');
 else if (e.key === 'Enter' && document.activeElement === rail) openPlayer(active, 0, false);
@@ -1225,6 +1264,7 @@ if (!cover) { var gen2 = drawCover(gr.title, hash(gr.title), artist); cover = ge
 out.push({ title: gr.title, artist: artist, cover: cover, color: color, gen: genCover, tracks: gr.tracks });
 }
 out.sort(function (a, b) { return a.title.localeCompare(b.title, 'zh', { numeric: true }); });
+out.forEach(fillDur);
 
 audio.pause(); loadedKey = ''; closeSheet();
 albums = out; imported = true; gen++; build();
@@ -1239,18 +1279,18 @@ busy = false;
 }
 function queueDurations(g) {
 var list = [];
-albums.forEach(function (a) { a.tracks.forEach(function (t) { if (!t.dur && t.src) list.push(t); }); });
+albums.forEach(function (a) { a.tracks.forEach(function (t) { if (!t.dur && t.src) list.push({ t: t, al: a.title }); }); });
 var i = 0, running = 0;
 function pump() {
 while (running < 3 && i < list.length && g === gen) {
-(function (t) {
+(function (it) {
 running++;
 var a = new Audio(), fin = false;
 var end = function () { if (fin) return; fin = true; running--; a.removeAttribute('src'); try { a.load(); } catch (e) {} pump(); };
 a.preload = 'metadata';
-a.onloadedmetadata = function () { if (isFinite(a.duration)) { t.dur = a.duration; refreshDurations(); } end(); };
+a.onloadedmetadata = function () { if (isFinite(a.duration)) { it.t.dur = a.duration; noteDur(it.al, it.t.title, a.duration); refreshDurations(); } end(); };
 a.onerror = end;
-a.src = t.src;
+a.src = it.t.src;
 })(list[i++]);
 }
 }
@@ -1274,14 +1314,14 @@ albums = libCache.albums.map(function (a) {
 /* 早期缓存里可能存的是 blob: 地址（重启后已经失效），这种情况按标题现画一张封面 */
 var cov = a.cover || '', col = a.color, gone = !!a.gen;
 if (cov.indexOf('data:') !== 0) { var g2 = drawCover(a.title, hash(a.title), a.artist || ''); cov = g2.url; if (!col) col = g2.color; gone = true; }
-return {
+return fillDur({
 title: a.title, artist: a.artist || '', cover: cov, color: col || [60, 60, 70], cached: true, gen: gone,
 tracks: (a.tracks || []).map(function (t) {
 var tt = t.t != null ? t.t : t.title, ta = t.a != null ? t.a : t.artist;
 return { title: tt || '未命名', artist: ta || '', src: '', dur: t.d || t.dur || 0, num: t.n || t.num || 0, name: tt || '',
 lyr: t.l ? parseLyrics(t.l) : null };
 })
-};
+});
 });
 imported = true;
 root.classList.add('skipped');
