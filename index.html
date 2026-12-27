@@ -1046,10 +1046,25 @@ e.preventDefault();
 wheelStep(e, function (dir) { scrollToIdx(Math.max(0, Math.min(albums.length - 1, active + dir)), 'smooth'); });
 }, { passive: false });
 
+/* 全屏：exe 启动时本身就是全屏窗口，浏览器里看的时候按 F 也能进全屏（Esc 退出） */
+function toggleFullscreen() {
+var d = document, el = d.documentElement;
+try {
+if (!d.fullscreenElement && !d.webkitFullscreenElement) {
+var req = el.requestFullscreen || el.webkitRequestFullscreen;
+if (req) { var r = req.call(el); if (r && r.catch) r.catch(function () { }); }
+} else {
+var ex = d.exitFullscreen || d.webkitExitFullscreen;
+if (ex) { var r2 = ex.call(d); if (r2 && r2.catch) r2.catch(function () { }); }
+}
+} catch (err) { }
+}
+
 addEventListener('keydown', function (e) {
 if (e.target && e.target.id === 'search') { if (e.key === 'Escape') closeSheet(); return; }
 if (e.target && e.target.id === 'seek' && /^(Arrow|Home|End|Page)/.test(e.key)) return;
 if (sheet.classList.contains('show')) { if (e.key === 'Escape') closeSheet(); return; }
+if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFullscreen(); return; }
 var open = player.classList.contains('show');
 if (closing) return;
 if (open) {
@@ -1213,6 +1228,8 @@ out.sort(function (a, b) { return a.title.localeCompare(b.title, 'zh', { numeric
 
 audio.pause(); loadedKey = ''; closeSheet();
 albums = out; imported = true; gen++; build();
+/* 导入完不是把人丢回封面墙：回到上次离开的界面（同一张专辑、同一首、播放页和歌词/曲目视图照旧） */
+applyUI(readUI());
 var nTracks = out.reduce(function (s, a) { return s + a.tracks.length; }, 0);
 var nLyr = out.reduce(function (s, a) { return s + a.tracks.filter(function (t) { return t.lyr; }).length; }, 0);
 toast('已导入 ' + out.length + ' 张专辑，' + nTracks + ' 首歌，' + nLyr + ' 首有歌词');
