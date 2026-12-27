@@ -1116,8 +1116,12 @@ else if (isLrc(e.file)) { lrcByKey[e.dir + '/' + e.base] = e.file; if (!lrcByBas
 });
 
 var metas = new Array(audios.length), done = 0, next = 0;
-var oldLib = readLib(), fileCache = {};
+var oldLib = readLib(), fileCache = {}, oldCovers = {};
 if (oldLib && oldLib.files) fileCache = oldLib.files;
+/* 上次存下来的专辑缩图：blob: 地址重开就失效了，只认 data: */
+if (oldLib && oldLib.albums) oldLib.albums.forEach(function (a) {
+if (a && a.cover && a.cover.indexOf('data:') === 0) oldCovers[normAlbum(a.title)] = { cover: a.cover, color: a.color || null };
+});
 var newCache = {};
 async function worker() {
 while (next < audios.length) {
@@ -1152,7 +1156,7 @@ for (var i = 0; i < audios.length; i++) {
 var e = audios[i], m = metas[i], dirName = e.dir ? e.dir.split('/').pop() : '';
 var rawTitle = (m.album || dirName || '未分类').replace(/\s+/g, ' ').trim();
 var key = normAlbum(rawTitle);
-if (!groups[key]) { groups[key] = { title: rawTitle, dir: e.dir, tracks: [], covers: [], artists: {}, seen: {} }; order.push(key); }
+if (!groups[key]) { groups[key] = { title: rawTitle, dir: e.dir, tracks: [], covers: [], artists: {}, seen: {}, firstFile: e.file }; order.push(key); }
 var g = groups[key];
 /* 展示名取组内最短的原始标签，天然偏向不带后缀的正式专辑名 */
 if (rawTitle && rawTitle.length < g.title.length) g.title = rawTitle;
@@ -1185,6 +1189,22 @@ artist = (names.length === 1 || gr.artists[names[0]] / total >= .7) ? names[0] :
 var list = imgsByDir[gr.dir] || [], pref = list.filter(function (f) { return /^(cover|folder|front|album|artwork|albumart)/i.test(f.name); })[0] || list[0];
 var cover = null, color = null, blob = pref || gr.covers[0];
 if (blob) { try { var url = URL.createObjectURL(blob), im = await loadImg(url); cover = url; color = avgColor(im); } catch (err) { cover = null; } }
+/* 曲目标签是命中缓存的话，这里拿不到内嵌封面（缓存里只存了文本字段）：
+   先用上次存下来的专辑缩图，没有再单独从这张专辑的第一首里读一次封面。
+   封面是按专辑来的，只多读每张专辑一个文件，不会再解析整张专辑。 */
+if (!cover) {
+var oc = oldCovers[normAlbum(gr.title)];
+if (oc) { cover = oc.cover; color = oc.color || null; }
+}
+if (!cover && gr.firstFile) {
+try {
+var mm = await readMeta(gr.firstFile);
+if (mm.cover) {
+var u2 = URL.createObjectURL(mm.cover), im2 = await loadImg(u2);
+cover = u2; color = avgColor(im2);
+}
+} catch (err) { }
+}
 if (!cover) { var gen2 = drawCover(gr.title, hash(gr.title), artist); cover = gen2.url; color = gen2.color; }
 out.push({ title: gr.title, artist: artist, cover: cover, color: color, tracks: gr.tracks });
 }
@@ -1259,8 +1279,10 @@ return { title: tr[0], artist: '', demo: true, seed: i * 3 + k, dur: 44, lyr: tr
 build();
 if (libCache) {
 applyUI(readUI());
+var noArt = libCache.albums.filter(function (a) { return !a.cover || a.cover.indexOf('data:') !== 0; }).length;
 setTimeout(function () {
-toast('已恢复上次的音乐库 · ' + albums.length + ' 张专辑（点右上角「导入文件夹」重新连接就能播放）');
+toast(noArt ? ('已恢复上次的音乐库 · ' + albums.length + ' 张专辑（其中 ' + noArt + ' 张的封面要重新导入一次才会显示）')
+: ('已恢复上次的音乐库 · ' + albums.length + ' 张专辑（点右上角「导入文件夹」重新连接就能播放）'));
 }, 1200);
 }
 })();
