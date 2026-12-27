@@ -59,6 +59,7 @@ static class Program
                 {
                     UseShellExecute = false,
                     Arguments = "--app=\"" + new Uri(html).AbsoluteUri + "\""
+                              + " --start-fullscreen"
                               + " --user-data-dir=\"" + profile + "\""
                               + " --no-first-run --no-default-browser-check --disable-features=Translate"
                 };
