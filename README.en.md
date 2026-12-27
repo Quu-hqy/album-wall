@@ -58,8 +58,8 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 
 **Fix (artwork path only).**
 
-- The cache now also keeps each album group's first file (`firstFile`) and the `data:`-URL album thumbnails saved last time (`blob:` URLs die on reload and are ignored).
-- Covers resolve in four steps: folder artwork → embedded artwork collected during parsing → the previously saved thumbnail → **read the artwork of that album's first track once** → `drawCover()` as the last resort. Artwork is per-album, so an import reads at most one extra file per album instead of re-parsing the whole library.
+- The cache now also keeps each album group's first file (`firstFile`) and the `data:`-URL album thumbnails saved last time (`blob:` URLs die on reload and are ignored, and placeholders drawn by the previous build carry a `gen` flag so they are never reused as real artwork).
+- Covers resolve in four steps: folder artwork → embedded artwork collected during parsing → **read the artwork of that album's first track once** → the previously saved thumbnail → `drawCover()` as the last resort. Real artwork always outranks the cached thumbnail, so a placeholder the old build wrote into the cache can no longer hide it; artwork is per-album, so an import reads at most one extra file per album instead of re-parsing the whole library.
 - On restore, if a cached cover is not a `data:` URL (a stale address left by older versions), the toast says how many covers will come back after one re-import, instead of leaving the generated placeholders looking intentional.
 
 ## What's new in v1.6.0 (Android + web + Windows)
