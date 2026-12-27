@@ -26,7 +26,7 @@ jobs:
           curl -fsSL --retry 3 --retry-delay 2 -o README.en.md "https://aka.doubaocdn.com/s/6dDtmFcKwL"
           ls -l index.html README.md README.en.md
           test "$(stat -c%s index.html)" -gt 80000
-          head -c 120 index.html; echo
+          md5sum index.html
 
       - name: 提交到 main
         run: |
@@ -37,17 +37,35 @@ jobs:
           git add index.html README.md README.en.md
           if git diff --cached --quiet; then echo '没有变化'; else git commit -m "v1.7.1：修专辑身份恢复、时长持久化、提示条位置等 8 处问题 [skip ci]"; git push; fi
           git log --oneline -2
-          md5sum index.html README.md
 
   build:
     needs: sync
     runs-on: windows-latest
     steps:
+      # push 事件下 checkout 默认回到触发的那次提交，必须显式取 main 才能拿到刚提交的新页面
       - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: 确认拿到的就是新页面
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash index.html -Algorithm MD5).Hash
+          Write-Host "page md5 = $h"
+          if (-not (Select-String -Path index.html -Pattern 'aw_dur_v1' -Quiet)) { throw '页面不是新版' }
 
       - name: 编译 Windows 单文件 exe
         shell: pwsh
         run: ./windows/build_exe.ps1 -NoVerify
+
+      - name: 把产物一并提交（README 里指向 windows/ 的链接要能打开）
+        shell: pwsh
+        run: |
+          git config user.name "album-wall-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add "windows/AlbumWall-1.7.1.exe"
+          git commit -m "v1.7.1：附构建产物 [skip ci]"
+          git push
 
       - name: 发布 Release
         shell: pwsh
@@ -57,25 +75,27 @@ jobs:
           $ver = '1.7.1'
           $exe = "windows/AlbumWall-$ver.exe"
           if (-not (Test-Path $exe)) { throw "没有产物 $exe" }
-          $notes = @'
-          这一版是拿真机、真实曲库（53 张专辑 / 476 个文件）当普通用户跑了三遍，把跑出来问题全修了。
-
-          **重选文件夹后会落到另一张专辑**：界面状态以前只记序号（`ai`），库从 54 张变 53 张后序号 48 就指到了别的专辑。现在多加一个「标题 + 艺人」的专辑身份 `ak`，恢复时先按身份找，找不到才退回序号。
-
-          **进度条右侧一直是 `-0:00`**：曲目时长要播放或读元数据时才拿到，以前拿到只放在内存里，重启就丢。现在单独存一张 `aw_dur_v1` 小表（专辑|曲目 → 秒，十几 KB，不重写几 MB 的封面缓存）；真拿不到时长就显示 `--:--`。
-
-          **提示条压住控件**：原来在底部居中，播放页底下正好是进度条和三个按键，封面墙底下是 `48 / 53 张专辑`。现在固定顶部居中。
-
-          **专辑列表第一行被切一半**：列表会滚到当前专辑居中，顶上那行只剩半个封面。现在滚动容器带渐变遮罩，只在真滚到中间时才从顶部淡出。
-
-          另外：面板入场 0.5s → 0.32s、行级联 35ms → 18ms；窗口窄时标题自动收字号，底栏不再被顶出屏幕；启动器补 `--disable-features=Translate,TranslateUI --lang=zh-CN`，Edge 的翻译气泡不再弹；非播放页按 `Esc` 能可靠退出全屏。
-
-          文件：`AlbumWall-1.7.1.exe`（35,328 字节）为 Windows 启动器，内置修复后的页面；网页版用仓库里的 `index.html` 或线上版 https://quu-hqy.github.io/album-wall/ 。安卓端页面这次没动，APK 仍是 1.6.0。
-          '@
-          $notes = $notes -replace '(?m)^\s+', ''
-          gh release view "v$ver" 2>$null
+          $lines = @(
+            '这一版是拿真机、真实曲库（53 张专辑 / 476 个文件）当普通用户跑了三遍，把跑出来的问题全修了。',
+            '',
+            '**重选文件夹后会落到另一张专辑**：界面状态以前只记序号 `ai`，库从 54 张变 53 张后序号 48 就指到了别的专辑。现在多加一个「标题 + 艺人」的专辑身份 `ak`，恢复时先按身份找，找不到才退回序号。',
+            '',
+            '**进度条右侧一直是 `-0:00`**：曲目时长要播放或读元数据时才拿到，以前拿到只放在内存里，重启就丢。现在单独存一张 `aw_dur_v1` 小表（专辑|曲目 → 秒，十几 KB，不重写几 MB 的封面缓存）；真拿不到时长就显示 `--:--`。',
+            '',
+            '**提示条压住控件**：原来在底部居中，播放页底下正好是进度条和三个按键，封面墙底下是 `48 / 53 张专辑`。现在固定顶部居中。',
+            '',
+            '**专辑列表第一行被切一半**：列表会滚到当前专辑居中，顶上那行只剩半个封面。现在滚动容器带渐变遮罩，只在真滚到中间时才从顶部淡出。',
+            '',
+            '另外：面板入场 0.5s → 0.32s、行级联 35ms → 18ms；窗口窄时标题自动收字号，底栏不再被顶出屏幕；启动器补 `--disable-features=Translate,TranslateUI --lang=zh-CN`，Edge 的翻译气泡不再弹；非播放页按 `Esc` 能可靠退出全屏。',
+            '',
+            '文件：`AlbumWall-1.7.1.exe`（35 KB 上下，CI 编译）为 Windows 启动器，内置修复后的页面；网页版用仓库里的 `index.html` 或线上版 https://quu-hqy.github.io/album-wall/ 。安卓端页面这次没动，APK 仍是 1.6.0。'
+          )
+          $notes = ($lines -join "`n")
+          Set-Content -Path notes.md -Value $notes -Encoding utf8 -NoNewline
+          gh release view "v$ver" *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload "v$ver" $exe --clobber
+            gh release edit "v$ver" --notes-file notes.md --title "v1.7.1 · 修掉真机跑出来的 8 处问题"
           } else {
-            gh release create "v$ver" $exe --target main --title "v1.7.1 · 修掉真机跑出来的 8 处问题" --notes "$notes"
+            gh release create "v$ver" $exe --target main --title "v1.7.1 · 修掉真机跑出来的 8 处问题" --notes-file notes.md
           }
