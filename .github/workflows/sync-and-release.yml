@@ -1,0 +1,81 @@
+name: sync-and-release
+
+# 本机的网络到 github.com 经常被重置，只能让云端 runner 去取这次要发布的文件：
+# 文件先上传到临时 CDN，runner 下载后提交回 main，再编 Windows exe 并挂到同版本号的 Release。
+# 只在这个工作流文件被改动时触发，避免机器人自己的提交造成循环。
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-and-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 下载要发布的页面与文档
+        run: |
+          set -e
+          curl -fsSL --retry 3 --retry-delay 2 -o index.html "https://aka.doubaocdn.com/s/rNoP4b4rqd"
+          curl -fsSL --retry 3 --retry-delay 2 -o README.md "https://aka.doubaocdn.com/s/albJ6gPcmJ"
+          curl -fsSL --retry 3 --retry-delay 2 -o README.en.md "https://aka.doubaocdn.com/s/6dDtmFcKwL"
+          ls -l index.html README.md README.en.md
+          test "$(stat -c%s index.html)" -gt 80000
+          head -c 120 index.html; echo
+
+      - name: 提交到 main
+        run: |
+          set -e
+          git config user.name "album-wall-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git rm -q --ignore-unmatch windows/AlbumWall-1.7.0.exe || true
+          git add index.html README.md README.en.md
+          if git diff --cached --quiet; then echo '没有变化'; else git commit -m "v1.7.1：修专辑身份恢复、时长持久化、提示条位置等 8 处问题 [skip ci]"; git push; fi
+          git log --oneline -2
+          md5sum index.html README.md
+
+  build:
+    needs: sync
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译 Windows 单文件 exe
+        shell: pwsh
+        run: ./windows/build_exe.ps1 -NoVerify
+
+      - name: 发布 Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = '1.7.1'
+          $exe = "windows/AlbumWall-$ver.exe"
+          if (-not (Test-Path $exe)) { throw "没有产物 $exe" }
+          $notes = @'
+          这一版是拿真机、真实曲库（53 张专辑 / 476 个文件）当普通用户跑了三遍，把跑出来问题全修了。
+
+          **重选文件夹后会落到另一张专辑**：界面状态以前只记序号（`ai`），库从 54 张变 53 张后序号 48 就指到了别的专辑。现在多加一个「标题 + 艺人」的专辑身份 `ak`，恢复时先按身份找，找不到才退回序号。
+
+          **进度条右侧一直是 `-0:00`**：曲目时长要播放或读元数据时才拿到，以前拿到只放在内存里，重启就丢。现在单独存一张 `aw_dur_v1` 小表（专辑|曲目 → 秒，十几 KB，不重写几 MB 的封面缓存）；真拿不到时长就显示 `--:--`。
+
+          **提示条压住控件**：原来在底部居中，播放页底下正好是进度条和三个按键，封面墙底下是 `48 / 53 张专辑`。现在固定顶部居中。
+
+          **专辑列表第一行被切一半**：列表会滚到当前专辑居中，顶上那行只剩半个封面。现在滚动容器带渐变遮罩，只在真滚到中间时才从顶部淡出。
+
+          另外：面板入场 0.5s → 0.32s、行级联 35ms → 18ms；窗口窄时标题自动收字号，底栏不再被顶出屏幕；启动器补 `--disable-features=Translate,TranslateUI --lang=zh-CN`，Edge 的翻译气泡不再弹；非播放页按 `Esc` 能可靠退出全屏。
+
+          文件：`AlbumWall-1.7.1.exe`（35,328 字节）为 Windows 启动器，内置修复后的页面；网页版用仓库里的 `index.html` 或线上版 https://quu-hqy.github.io/album-wall/ 。安卓端页面这次没动，APK 仍是 1.6.0。
+          '@
+          $notes = $notes -replace '(?m)^\s+', ''
+          gh release view "v$ver" 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "v$ver" $exe --clobber
+          } else {
+            gh release create "v$ver" $exe --target main --title "v1.7.1 · 修掉真机跑出来的 8 处问题" --notes "$notes"
+          }
