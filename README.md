@@ -32,7 +32,7 @@
 
 | 平台 | 形态 | 文件 |
 | --- | --- | --- |
-| Windows | 单文件 exe（约 33 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.6.exe`](windows/AlbumWall-1.6.exe) |
+| Windows | 单文件 exe（约 33 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.6.1.exe`](windows/AlbumWall-1.6.1.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
 | Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.6.0.apk`](android/AlbumWall-1.6.0.apk) |
 
@@ -42,7 +42,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 
 ## 怎么用
 
-1. **Windows**：下载 `AlbumWall-1.6.exe`，双击运行。
+1. **Windows**：下载 `AlbumWall-1.6.1.exe`，双击运行。
 2. **网页版 / 其他系统**：下载 `index.html` 双击用浏览器打开，或者直接开[线上版](https://quu-hqy.github.io/album-wall/)。
 3. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
 4. **安卓上从文件管理器直接打开**：在任意文件管理器里点一个音频文件 →「打开方式」里会出现「我的专辑墙」，选中即播（单曲会作为一张临时专辑插到最前面）；系统分享面板里也能选它，效果一样。
@@ -93,7 +93,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 ## 目录
 
 ```
-windows/AlbumWall-1.6.exe     Windows 可执行版（约 33 KB，内置当前 index.html）
+windows/AlbumWall-1.6.1.exe     Windows 可执行版（约 33 KB，内置当前 index.html）
 windows/AlbumWall.cs          exe 的启动器源码（释放页面 + 找 Edge/Chrome 以独立配置打开）
 windows/build_exe.ps1         本机打包脚本（gzip 页面 → csc 编 winexe → 自动校验释放结果）
 windows/app.ico               exe 图标
@@ -106,6 +106,22 @@ docs/                         截图
 ```
 
 ## 更新记录
+
+**2026-12-27 · v1.6.1（修桌面端封面全部变成代码画的占位图）**
+
+Windows `AlbumWall-1.6.1.exe`（33,792 字节）与网页版 `index.html` 一起更新；安卓端页面与功能没有变化，APK 仍是 1.6.0。
+
+**现象**：1.6.0 装好、正常用了一次之后，重开再「导入文件夹」连同一个文件夹，专辑墙上所有封面都变成渐变加标题文字的占位图，一首歌的真封面都读不出来。
+
+**根因**：v1.6.0 加的「曲目表缓存」只存了文本字段（歌名、艺人、专辑、时长、歌词），**封面没有进缓存**——`metaFromCache()` 返回的 `cover` 是 `null`。而导入时只要缓存命中就直接跳过了文件解析，于是「每首歌的封面图」全是空的，专辑分组里一张内嵌封面都收不到，只能落到 `drawCover()` 生成的占位图；更糟的是 `saveLib()` 又把这张占位图当成专辑封面存回 `localStorage`，越用越固化。也就是说：**第一次导入是好的，从此以后每次导入都没有封面**。
+
+**修法（只补封面这一条链路，其它逻辑不动）**：
+
+- 缓存里多留两样东西：每个专辑分组记住自己的第一个文件（`firstFile`），以及上次存下来的、以 `data:` 开头的专辑缩图（`blob:` 地址重开就失效，一律不认）；
+- 专辑封面改成四级兜底：文件夹里的封面图 → 命中解析时的内嵌封面 → 上次存的专辑缩图 → **单独把这张专辑的第一首读一次封图** → 最后才 `drawCover()`。封面是按专辑来的，一次导入最多多读「专辑数」个文件，不会退回整库重解析，缓存省时间的意义还在；
+- 启动恢复时如果缓存里的封面不是 `data:`（早期版本遗留的失效地址），提示「其中 N 张的封面要重新导入一次才会显示」，不再让人以为封面本来就该是占位图。
+
+**离线验证**：`node --check` 通过；内置浏览器注入一份带真实 `data:` 封面的 `aw_lib_v1`，再模拟导入同名文件，确认命中缓存后专辑封面就是缓存里那张原图（`img.src` 与缓存封面逐字节相同），并且回写缓存里存的仍是这张真封面。
 
 **2026-12-26 · v1.6.0（通知栏跟播放真正同源 + 曲目表落地，三端都不再重复扫）**
 
