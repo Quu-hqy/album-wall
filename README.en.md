@@ -48,6 +48,16 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.7.0 (Windows + web)
+
+`windows/AlbumWall-1.7.0.exe` (34,304 bytes) plus the web `index.html`. Android is unaffected; the APK stays at 1.6.0.
+
+**Lost fullscreen.** The launcher rewritten in v1.6.0 dropped `--start-fullscreen`, so double-clicking the exe opened an ordinary window. It is back, so a cold start is fullscreen again, and the page now toggles fullscreen with `F` (exit with `Esc`) so the web build can do it too.
+
+Two related traps fixed along the way: the launcher never set an assembly version (always `0.0.0.0`), and it uses that version as the "page extracted" stamp — so an upgrade could keep running the previous build's `index.html`. The build script now writes `AssemblyVersion` from the release version (1.7.0.0). Also, if an old app window is still open, launching the exe just hands the URL to the existing browser process and `--start-fullscreen` does nothing — close the old window first.
+
+**Import dropped you back on the wall.** `importEntries()` only called `build()`, never restored the saved UI, so re-importing threw you out of the player. It now calls `applyUI(readUI())`: same album, same track, player open if it was open, `词` / `曲目` view preserved (still paused).
+
 ## What's new in v1.6.1 (Windows + web)
 
 `windows/AlbumWall-1.6.1.exe` (33,792 bytes) plus the web `index.html`. The Android page and features are unchanged, so the APK stays at 1.6.0.
@@ -165,7 +175,7 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 
 ```
 index.html                    the whole player (web version, also served by GitHub Pages)
-windows/AlbumWall-1.6.1.exe     Windows launcher (~33 KB, embeds the current index.html)
+windows/AlbumWall-1.7.0.exe     Windows launcher (~33 KB, embeds the current index.html)
 android/AlbumWall-1.6.0.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
 android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo
