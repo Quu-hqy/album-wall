@@ -2,6 +2,7 @@
 # 用法：pwsh -File build_exe.ps1   （在 windows 目录下执行，或直接给绝对路径）
 # 流程：把仓库根目录的 index.html 压成 gzip -> 用 .NET Framework 自带的 csc 编成 winexe
 #       -> 产物 AlbumWall-<版本>.exe，双击后释放页面到 %LOCALAPPDATA%\AlbumWall\app 并用默认浏览器打开
+param([switch]$NoVerify)
 $ErrorActionPreference = 'Stop'
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -10,7 +11,7 @@ $src  = Join-Path $repo 'index.html'
 $csc  = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 
-$ver = '1.7.0'
+$ver = '1.7.1'
 $out = Join-Path $here "AlbumWall-$ver.exe"
 $work = Join-Path $env:TEMP ("awexe_" + $ver)
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
@@ -64,12 +65,15 @@ $cscArgs += (Join-Path $here 'AlbumWall.cs')
 if ($LASTEXITCODE -ne 0) { throw 'csc 失败' }
 
 # 自检：解出来一次，核对页面和仓库里的一致（winexe 不会阻塞，要 -Wait）
+# CI 里没有桌面、也不该启动浏览器，用 -NoVerify 跳过这一步
+$h1 = (Get-FileHash $src -Algorithm MD5).Hash
+if (-not $NoVerify) {
 $p = Start-Process -FilePath $out -ArgumentList '/x' -Wait -PassThru
 $dst = Join-Path $env:LOCALAPPDATA 'AlbumWall\app\index.html'
 if (-not (Test-Path $dst)) { throw '释放页面失败' }
-$h1 = (Get-FileHash $src -Algorithm MD5).Hash
 $h2 = (Get-FileHash $dst -Algorithm MD5).Hash
 if ($h1 -ne $h2) { throw "页面释放后不一致：$h1 vs $h2" }
+}
 
 $size = (Get-Item $out).Length
-Write-Host "DONE $out  $size bytes  md5=$h2"
+Write-Host "DONE $out  $size bytes  page_md5=$h1"
