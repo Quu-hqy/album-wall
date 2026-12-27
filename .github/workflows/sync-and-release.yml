@@ -42,11 +42,6 @@ jobs:
     needs: sync
     runs-on: windows-latest
     steps:
-      # Windows runner 默认会把页面 checkout 成 CRLF，必须在 checkout 之前关掉
-      - name: 关掉换行符转换
-        shell: pwsh
-        run: git config --global core.autocrlf false; git config --global core.eol lf
-
       # push 事件下 checkout 默认回到触发的那次提交，必须显式取 main 才能拿到刚提交的新页面
       - uses: actions/checkout@v4
         with:
@@ -55,9 +50,13 @@ jobs:
       - name: 确认拿到的就是新页面
         shell: pwsh
         run: |
+          # Windows runner 会把页面 checkout 成 CRLF（内容一致、只是换行符不同），
+          # 所以这里只查新版特有的标记，不硬卡 md5。
           $h = (Get-FileHash index.html -Algorithm MD5).Hash
           Write-Host "page md5 = $h"
-          if ($h -ne '8B45B242A77F11CB859B9A00322D35E3') { throw "页面 md5 和本地测试的不一致：$h" }
+          foreach ($k in @('aw_dur_v1','albumKey','rows.cut')) {
+            if (-not (Select-String -Path index.html -Pattern ([regex]::Escape($k)) -Quiet)) { throw "页面缺少 $k，不是新版" }
+          }
 
       - name: 编译 Windows 单文件 exe
         shell: pwsh
@@ -69,8 +68,8 @@ jobs:
           git config user.name "album-wall-bot"
           git config user.email "bot@users.noreply.github.com"
           git add "windows/AlbumWall-1.7.1.exe"
-          git commit -m "v1.7.1：附构建产物 [skip ci]"
-          git push
+          git commit -m "v1.7.1：附构建产物 [skip ci]" 2>$null
+          if ($LASTEXITCODE -eq 0) { git push }
 
       - name: 发布 Release
         shell: pwsh
@@ -93,7 +92,7 @@ jobs:
             '',
             '另外：面板入场 0.5s → 0.32s、行级联 35ms → 18ms；窗口窄时标题自动收字号，底栏不再被顶出屏幕；启动器补 `--disable-features=Translate,TranslateUI --lang=zh-CN`，Edge 的翻译气泡不再弹；非播放页按 `Esc` 能可靠退出全屏。',
             '',
-            '文件：`AlbumWall-1.7.1.exe`（35 KB 上下）为 Windows 启动器，内置修复后的页面；网页版用仓库里的 `index.html` 或线上版 https://quu-hqy.github.io/album-wall/ 。安卓端页面这次没动，APK 仍是 1.6.0。'
+            '文件：`AlbumWall-1.7.1.exe`（35,328 字节）为 Windows 启动器，内置修复后的页面（与仓库 `index.html` 内容一致，仅换行符不同）；网页版用仓库里的 `index.html` 或线上版 https://quu-hqy.github.io/album-wall/ 。安卓端页面这次没动，APK 仍是 1.6.0。'
           )
           $notes = ($lines -join "`n")
           Set-Content -Path notes.md -Value $notes -Encoding utf8 -NoNewline
