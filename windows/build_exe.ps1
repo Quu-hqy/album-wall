@@ -10,7 +10,7 @@ $src  = Join-Path $repo 'index.html'
 $csc  = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 
-$ver = '1.6'
+$ver = '1.7.0'
 $out = Join-Path $here "AlbumWall-$ver.exe"
 $work = Join-Path $env:TEMP ("awexe_" + $ver)
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
@@ -31,6 +31,16 @@ $cscArgs = @(
     "/resource:$gz,index.html", "/win32manifest:$work/app.manifest"
 )
 if (Test-Path $icon) { $cscArgs += "/win32icon:$icon" }
+
+# 程序集版本 = 打包版本：启动器用它当「页面解压戳」，改了版本才会替换旧页面
+# （之前没写版本，一直是 0.0.0.0，升级后可能继续用上一版的页面）
+$asmVer = ($ver + '.0')
+@"
+using System.Reflection;
+[assembly: AssemblyVersion("$asmVer")]
+[assembly: AssemblyFileVersion("$asmVer")]
+"@ | Set-Content -Path (Join-Path $work 'ver.cs') -Encoding utf8
+$cscArgs += (Join-Path $work 'ver.cs')
 $cscArgs += (Join-Path $here 'AlbumWall.cs')
 @'
 <?xml version="1.0" encoding="utf-8"?>
