@@ -32,9 +32,9 @@
 
 | 平台 | 形态 | 文件 |
 | --- | --- | --- |
-| Windows | 单文件 exe（约 36 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.7.2.exe`](windows/AlbumWall-1.7.2.exe) |
+| Windows | 单文件 exe（约 37 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.7.4.exe`](windows/AlbumWall-1.7.4.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.7.2.apk`](android/AlbumWall-1.7.2.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.7.4.apk`](android/AlbumWall-1.7.4.apk) |
 
 三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
@@ -42,7 +42,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 
 ## 怎么用
 
-1. **Windows**：下载 `AlbumWall-1.7.2.exe`，双击运行。
+1. **Windows**：下载 `AlbumWall-1.7.4.exe`，双击运行。
 2. **网页版 / 其他系统**：下载 `index.html` 双击用浏览器打开，或者直接开[线上版](https://quu-hqy.github.io/album-wall/)。
 3. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
 4. **安卓上从文件管理器直接打开**：在任意文件管理器里点一个音频文件 →「打开方式」里会出现「我的专辑墙」，选中即播（单曲会作为一张临时专辑插到最前面）；系统分享面板里也能选它，效果一样。
@@ -59,7 +59,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 | 播放 / 暂停 | 空格，或点播放键 | 点播放键 |
 | 歌词 / 曲目 | `L` / `T`，或右上角两个按钮 | 右上角两个按钮 |
 | 返回 | `Esc` | 左上角 ×，或系统返回键 |
-| 全屏 / 退出全屏 | `F`（exe 双击启动本来就是全屏窗口） | 系统手势 |
+| 全屏 / 退出全屏 | `F` 切换；`Esc` 退出全屏（退全屏后回到最大化窗口，再按 `Esc` 才关闭播放页） | 系统手势 |
 
 滚轮是有方向的：在首页一格换一张专辑，进了播放页一格换一首歌；光标落在歌词或曲目列表里时，滚轮照常滚动列表，不会误切歌。
 
@@ -94,19 +94,28 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 ## 目录
 
 ```
-windows/AlbumWall-1.7.2.exe     Windows 可执行版（约 36 KB，内置当前 index.html）
-windows/AlbumWall.cs          exe 的启动器源码（释放页面 + 找 Edge/Chrome 以独立配置打开）
-windows/build_exe.ps1         本机打包脚本（gzip 页面 → csc 编 winexe → 自动校验释放结果）
+VERSION                       全项目唯一的版本号来源（exe、APK、Release、文档都指向它）
+windows/AlbumWall-1.7.4.exe     Windows 可执行版（约 37 KB，内置当前 index.html）
+windows/AlbumWall.cs          exe 的启动器源码（释放页面 + 关闭旧实例 + 找 Edge/Chrome 以独立配置打开）
+windows/build_exe.ps1         本机打包脚本（读 VERSION → gzip 页面 → csc 编 winexe → 自动校验释放结果）
 windows/app.ico               exe 图标
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.7.2.apk   安卓安装包（原生 MediaPlayer 播放 + 通知栏五键 + 扫描缓存 + 文件管理器打开方式）
+android/AlbumWall-1.7.4.apk   安卓安装包（原生 MediaPlayer 播放 + 通知栏五键 + 扫描缓存 + 文件管理器打开方式）
 android/assets/index.html     安卓端页面源文件（与 APK 内页面一致，含 lyr / close 指令与外部打开入口）
-android/build_apk.ps1         本机打包脚本（aapt2 → javac → d8 → zipalign → apksigner）
+android/build_apk.ps1         本机打包脚本（读 VERSION 生成 versionCode/versionName → aapt2 → javac → d8 → zipalign → apksigner）
 docs/demo.gif                 顶部那段 10 秒演示动图
 docs/                         截图
 ```
 
 ## 更新记录
+
+**2026-12-31 · v1.7.4（exe 全屏可以正常退出：F 切换、Esc 退出）**
+
+Windows `AlbumWall-1.7.4.exe`（37,888 字节）、网页版 `index.html`（87,350 字节）与安卓 `AlbumWall-1.7.4.apk`（versionCode 10704 / versionName 1.7.4，323,878 字节）一起发布。安卓页面本轮没有改动，按三端同号规则重新打包；版本号改由仓库根目录 `VERSION` 一处定义，两个打包脚本、APK 清单、工作流与文档都引用它。
+
+- **原因**：exe 原来用 `--start-fullscreen` 打开 Edge/Chrome 的 app 窗口，这是浏览器级全屏，页面里的 JavaScript 无法退出，所以按 F、Esc 都没反应，按 Esc 只会反复弹出浏览器自带的“按住 Esc 退出全屏”提示。另外只要旧窗口还开着，再双击新 exe 时 Edge 会把地址交给旧进程，旧的 `--start-fullscreen` 状态继续生效，新参数完全不生效。
+- **修复**：启动器先结束只属于专辑墙专属配置目录 `%LOCALAPPDATA%\AlbumWall\browser` 的旧浏览器主进程（不碰日常浏览器窗口），再以 `--start-maximized --app=...?aw=1` 启动新实例。页面在第一次点击或按键时用 Fullscreen API 进入真正的全屏；`F` 在全屏与窗口之间切换；`Esc` 优先退出全屏，全屏时第一次 `Esc` 不会误关播放页，退出全屏后再按 `Esc` 才关播放页。退出全屏回到最大化窗口，不会自动重新全屏。
+- **验证**：真实 Edge 窗口（非无头）实测点击后进入网页全屏、按 F 退出再进入、按 Esc 退出；全屏事件逻辑 15 项（含 `?aw=1` 首次点击自动全屏、首次按键就是 F 不被抵消、退出后点击不再自动全屏）与桌面回归 38 项全部通过；exe、APK 内嵌页面均与仓库源文件核对一致。
 
 **2026-12-31 · v1.7.2（播放页不裁字 · 全屏/改窗口背景不跳色 · 双语歌词原译文一起亮）**
 

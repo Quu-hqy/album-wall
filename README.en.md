@@ -39,6 +39,7 @@ So: a wall of covers you scroll horizontally, a giant album title, a full-screen
 | Play / pause | `Space` or the button | the button |
 | Lyrics / tracks | `L` / `T` or the two buttons top-right | the two buttons |
 | Back | `Esc` | the × or the system back gesture |
+| Fullscreen / exit fullscreen | `F` toggles; `Esc` leaves fullscreen (returns to the maximized window; a second `Esc` closes the player) | system gesture |
 
 The wheel is context-aware: on the wall one notch changes albums, inside an album it changes tracks, and over a scrollable list it just scrolls the list.
 
@@ -47,6 +48,14 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 1. **No repeat-one, no shuffle.** Playback is a cassette's A/B side: tracks run in order, and when a side ends it stops at the beginning instead of jumping into another album.
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
+
+## What's new in v1.7.4 (Windows + web + Android)
+
+`windows/AlbumWall-1.7.4.exe` (37,888 bytes), the web `index.html` (87,350 bytes) and `android/AlbumWall-1.7.4.apk` (`versionCode 10704` / `versionName 1.7.4`, 323,878 bytes) ship together. The Android page itself is unchanged this round and was rebuilt only to keep one version number across all three builds; that number is now defined once in the repository-root `VERSION` file and read by both build scripts, the APK manifest, the release workflow and the docs.
+
+- **Cause.** The exe used to open the Edge/Chrome app window with `--start-fullscreen` — browser-level fullscreen that page JavaScript cannot leave, so F and Esc did nothing and Esc just kept showing the browser's built-in “Press and hold Esc to exit full screen” bubble. On top of that, as long as an old app window stayed open, launching a newer exe handed the URL to the old browser process, so the old `--start-fullscreen` state survived and the new flags were ignored.
+- **Fix.** The launcher now kills only the old browser main process that uses the app's dedicated profile (`%LOCALAPPDATA%\AlbumWall\browser`; everyday browser windows are untouched), then starts a fresh instance with `--start-maximized --app=...?aw=1`. The page enters real fullscreen through the Fullscreen API on the first click or key press; `F` toggles between fullscreen and window; `Esc` leaves fullscreen first (the first `Esc` in fullscreen no longer closes the player — exit fullscreen, then a second `Esc` closes it). Leaving fullscreen returns to the maximized window and does not auto-re-enter.
+- **Verification.** Real non-headless Edge window: click enters page fullscreen, F exits and re-enters, Esc exits. 15 fullscreen-event checks (including `?aw=1` auto-fullscreen on first click, first key being F not cancelling itself, no auto re-entry after leaving) plus the 38 desktop regression checks all pass; the pages embedded in the exe and APK match the repository sources.
 
 ## What's new in v1.7.2 (Windows + web + Android)
 
@@ -199,9 +208,10 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 ## Repository layout
 
 ```
+VERSION                       single source of the version number (exe, APK, release, docs)
 index.html                    the whole player (web version, also served by GitHub Pages)
-windows/AlbumWall-1.7.2.exe     Windows launcher (~36 KB, embeds the current index.html)
-android/AlbumWall-1.7.2.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
+windows/AlbumWall-1.7.4.exe     Windows launcher (~37 KB, embeds the current index.html)
+android/AlbumWall-1.7.4.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
 android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo
 docs/                         screenshots

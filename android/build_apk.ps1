@@ -14,7 +14,18 @@ $d8Jar = Join-Path $t 'bt\lib\d8.jar'
 $signJar = Join-Path $t 'bt\lib\apksigner.jar'
 $ks = Join-Path $root 'keystore.jks'
 
-$ver = (Select-String -Path (Join-Path $src 'AndroidManifest.xml') -Pattern 'android:versionName="([^"]+)"').Matches[0].Groups[1].Value
+$repo = Split-Path -Parent $PSScriptRoot
+$ver = (Get-Content -LiteralPath (Join-Path $repo 'VERSION') -Raw).Trim()
+if ($ver -notmatch '^(\d+)\.(\d+)\.(\d+)$') { throw "VERSION 格式不对：$ver" }
+# versionCode 由版本号唯一推算（1.7.4 → 10704），并写回 AndroidManifest，避免两处手写
+$verCode = [int]$Matches[1] * 10000 + [int]$Matches[2] * 100 + [int]$Matches[3]
+$manifest = Join-Path $src 'AndroidManifest.xml'
+$xml = Get-Content -LiteralPath $manifest -Raw
+$xml = $xml -replace 'android:versionCode="\d+"', "android:versionCode=`"$verCode`""
+$xml = $xml -replace 'android:versionName="[^"]+"', "android:versionName=`"$ver`""
+Set-Content -LiteralPath $manifest -Value $xml -Encoding utf8 -NoNewline
+# 页面始终取仓库里的 android/assets/index.html，避免本地构建目录残留旧页面
+Copy-Item -LiteralPath (Join-Path $repo 'android\assets\index.html') -Destination (Join-Path $src 'assets\index.html') -Force
 $out = Join-Path $env:TEMP ("aw_" + $ver)
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null
@@ -23,7 +34,7 @@ New-Item -ItemType Directory -Path $gen, $cls, $dex | Out-Null
 
 Write-Host "编译资源..."
 & $aapt2 compile --dir (Join-Path $src 'res') -o (Join-Path $out 'res.zip')
-& $aapt2 link -o (Join-Path $out 'base.apk') -I $androidJar --manifest (Join-Path $src 'AndroidManifest.xml') `
+& $aapt2 link -o (Join-Path $out 'base.apk') -I $androidJar --manifest $manifest `
     -R (Join-Path $out 'res.zip') --auto-add-overlay --java $gen -A (Join-Path $src 'assets') --min-sdk-version 26 --target-sdk-version 36
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link 失败' }
 

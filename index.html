@@ -1130,11 +1130,14 @@ e.preventDefault();
 wheelStep(e, function (dir) { scrollToIdx(Math.max(0, Math.min(albums.length - 1, active + dir)), 'smooth'); });
 }, { passive: false });
 
-/* 全屏：exe 启动时本身就是全屏窗口，浏览器里看的时候按 F 也能进全屏（Esc 退出） */
+/* 全屏：exe 启动时是最大化窗口并带 ?aw=1，第一次点击/按键再由页面进入浏览器全屏，
+   这样 F 和 Esc 都能正常退出（之前用 --start-fullscreen 是浏览器级全屏，页面 JS 退不掉，
+   按 Esc 只会反复弹出“按住 Esc 退出全屏”的提示） */
+function fullEl() { return document.fullscreenElement || document.webkitFullscreenElement; }
 function toggleFullscreen() {
 var d = document, el = d.documentElement;
 try {
-if (!d.fullscreenElement && !d.webkitFullscreenElement) {
+if (!fullEl()) {
 var req = el.requestFullscreen || el.webkitRequestFullscreen;
 if (req) { var r = req.call(el); if (r && r.catch) r.catch(function () { }); }
 } else {
@@ -1143,12 +1146,27 @@ if (ex) { var r2 = ex.call(d); if (r2 && r2.catch) r2.catch(function () { }); }
 }
 } catch (err) { }
 }
+/* exe 专用：首次手势自动进入全屏。若第一次按的就是 F 或 Esc，交给下面的键盘处理，避免重复切换 */
+if (/[?&]aw=1(&|$)/.test(location.search)) {
+var awGesture = function (e) {
+if (e.type === 'keydown' && (e.key === 'f' || e.key === 'F' || e.key === 'Escape')) {
+if (fullEl()) { removeEventListener('pointerdown', awGesture, true); removeEventListener('keydown', awGesture, true); }
+return;
+}
+removeEventListener('pointerdown', awGesture, true); removeEventListener('keydown', awGesture, true);
+if (!fullEl()) toggleFullscreen();
+};
+addEventListener('pointerdown', awGesture, true);
+addEventListener('keydown', awGesture, true);
+}
 
 addEventListener('keydown', function (e) {
 if (e.target && e.target.id === 'search') { if (e.key === 'Escape') closeSheet(); return; }
 if (e.target && e.target.id === 'seek' && /^(Arrow|Home|End|Page)/.test(e.key)) return;
 if (sheet.classList.contains('show')) { if (e.key === 'Escape') closeSheet(); return; }
 if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFullscreen(); return; }
+/* 全屏时 Esc 优先退出全屏；退出后再按 Esc 才是关闭播放页/列表 */
+if (e.key === 'Escape' && fullEl()) { e.preventDefault(); toggleFullscreen(); return; }
 var open = player.classList.contains('show');
 if (closing) return;
 if (open) {
@@ -1159,7 +1177,6 @@ else if (e.key === 'ArrowLeft') prevTrack();
 else if (e.key === 'l' || e.key === 'L') setView(view === 'lyr' ? '' : 'lyr', true);
 else if (e.key === 't' || e.key === 'T') setView(view === 'tl' ? '' : 'tl', true);
 } else {
-if (e.key === 'Escape' && (document.fullscreenElement || document.webkitFullscreenElement)) { e.preventDefault(); toggleFullscreen(); return; }
 if (e.key === 'ArrowRight') scrollToIdx(Math.min(albums.length - 1, active + 1), 'smooth');
 else if (e.key === 'ArrowLeft') scrollToIdx(Math.max(0, active - 1), 'smooth');
 else if (e.key === 'Enter' && document.activeElement === rail) openPlayer(active, 0, false);
