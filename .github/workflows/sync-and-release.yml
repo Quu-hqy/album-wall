@@ -18,24 +18,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 下载要发布的页面与文档
+      - name: 下载要发布的页面、文档与安卓包
         run: |
           set -e
-          curl -fsSL --retry 3 --retry-delay 2 -o index.html "https://aka.doubaocdn.com/s/rNoP4b4rqd"
-          curl -fsSL --retry 3 --retry-delay 2 -o README.md "https://aka.doubaocdn.com/s/albJ6gPcmJ"
-          curl -fsSL --retry 3 --retry-delay 2 -o README.en.md "https://aka.doubaocdn.com/s/6dDtmFcKwL"
-          ls -l index.html README.md README.en.md
+          mkdir -p android/assets
+          curl -fsSL --retry 3 --retry-delay 2 -o index.html "https://aka.doubaocdn.com/s/LYMIMcJsR3"
+          curl -fsSL --retry 3 --retry-delay 2 -o README.md "https://aka.doubaocdn.com/s/QNrUW6rJMG"
+          curl -fsSL --retry 3 --retry-delay 2 -o README.en.md "https://aka.doubaocdn.com/s/6mF4em0EB3"
+          curl -fsSL --retry 3 --retry-delay 2 -o android/assets/index.html "https://aka.doubaocdn.com/s/UvbOVu07eN"
+          curl -fsSL --retry 3 --retry-delay 2 -o android/AlbumWall-1.7.2.apk "https://aka.doubaocdn.com/s/NQV5wdfOEs"
+          curl -fsSL --retry 3 --retry-delay 2 -o windows/build_exe.ps1 "https://aka.doubaocdn.com/s/Fpi6U8cOAJ"
+          ls -l index.html README.md README.en.md android/assets/index.html android/AlbumWall-1.7.2.apk windows/build_exe.ps1
           test "$(stat -c%s index.html)" -gt 80000
-          md5sum index.html
+          grep -q 'function fitHero' index.html
+          grep -q 'ln.tl' index.html
+          grep -q 'measureRail' android/assets/index.html
+          test "$(stat -c%s android/AlbumWall-1.7.2.apk)" -gt 300000
+          echo "D0B0F8E70C3F4C5DE91116995CA9EC21BC3B6BEF4EFE5A589226BECDD460B627  android/AlbumWall-1.7.2.apk" | sha256sum -c -
+          unzip -l android/AlbumWall-1.7.2.apk | grep -q 'assets/index.html'
+          md5sum index.html android/assets/index.html
 
       - name: 提交到 main
         run: |
           set -e
           git config user.name "album-wall-bot"
           git config user.email "bot@users.noreply.github.com"
-          git rm -q --ignore-unmatch windows/AlbumWall-1.7.0.exe || true
-          git add index.html README.md README.en.md
-          if git diff --cached --quiet; then echo '没有变化'; else git commit -m "v1.7.1：修专辑身份恢复、时长持久化、提示条位置等 8 处问题 [skip ci]"; git push; fi
+          git rm -q --ignore-unmatch windows/AlbumWall-1.7.1.exe windows/AlbumWall-1.7.0.exe android/AlbumWall-1.6.0.apk || true
+          git add index.html README.md README.en.md android/assets/index.html android/AlbumWall-1.7.2.apk windows/build_exe.ps1
+          if git diff --cached --quiet; then echo '没有变化'; else git commit -m "v1.7.2：修播放页裁切、全屏背景跳色、双语歌词不同步 [skip ci]"; git push; fi
           git log --oneline -2
 
   build:
@@ -47,16 +57,15 @@ jobs:
         with:
           ref: main
 
-      - name: 确认拿到的就是新页面
+      - name: 确认拿到的就是新页面与新脚本
         shell: pwsh
         run: |
-          # Windows runner 会把页面 checkout 成 CRLF（内容一致、只是换行符不同），
-          # 所以这里只查新版特有的标记，不硬卡 md5。
-          $h = (Get-FileHash index.html -Algorithm MD5).Hash
-          Write-Host "page md5 = $h"
-          foreach ($k in @('aw_dur_v1','albumKey','rows.cut')) {
-            if (-not (Select-String -Path index.html -Pattern ([regex]::Escape($k)) -Quiet)) { throw "页面缺少 $k，不是新版" }
+          foreach ($k in @('aw_dur_v1','albumKey','function fitHero','ln.tl')) {
+            if (-not (Select-String -Path index.html -SimpleMatch $k -Quiet)) { throw "页面缺少 $k，不是新版" }
           }
+          if (-not (Select-String -Path android/assets/index.html -SimpleMatch 'ln.tl' -Quiet)) { throw "安卓页面缺少 ln.tl，不是新版" }
+          if (-not (Select-String -Path windows/build_exe.ps1 -SimpleMatch "ver = '1.7.2'" -Quiet)) { throw "build_exe.ps1 版本号不是 1.7.2" }
+          Write-Host "page md5 = $((Get-FileHash index.html -Algorithm MD5).Hash)"
 
       - name: 编译 Windows 单文件 exe
         shell: pwsh
@@ -67,8 +76,8 @@ jobs:
         run: |
           git config user.name "album-wall-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add "windows/AlbumWall-1.7.1.exe"
-          git commit -m "v1.7.1：附构建产物 [skip ci]" 2>$null
+          git add "windows/AlbumWall-1.7.2.exe"
+          git commit -m "v1.7.2: add Windows build [skip ci]" 2>$null
           if ($LASTEXITCODE -eq 0) { git push }
 
       - name: 发布 Release
@@ -76,30 +85,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $ver = '1.7.1'
+          $ver = '1.7.2'
           $exe = "windows/AlbumWall-$ver.exe"
+          $apk = "android/AlbumWall-$ver.apk"
           if (-not (Test-Path $exe)) { throw "没有产物 $exe" }
+          if (-not (Test-Path $apk)) { throw "没有产物 $apk" }
           $lines = @(
-            '这一版是拿真机、真实曲库（53 张专辑 / 476 个文件）当普通用户跑了三遍，把跑出来的问题全修了。',
+            'v1.7.2：三处修复同时上到 Windows exe、网页版与安卓 APK。',
             '',
-            '**重选文件夹后会落到另一张专辑**：界面状态以前只记序号 `ai`，库从 54 张变 53 张后序号 48 就指到了别的专辑。现在多加一个「标题 + 艺人」的专辑身份 `ak`，恢复时先按身份找，找不到才退回序号。',
+            '1. 播放页显示信息不全：封面、标题、艺人按舞台高度联动等比收缩，矮窗口不再裁掉封面和艺人。',
+            '2. 全屏/不全屏背景色会变：改窗口尺寸时先把当前专辑重新放回中线，播放页打开时不再重选专辑，背景主色保持当前专辑不变。',
+            '3. 双语歌词不同步：同一时间戳的原文与译文并成一组，高亮与淡出状态一起变化；译文行改用独立 .tl 样式。',
             '',
-            '**进度条右侧一直是 `-0:00`**：曲目时长要播放或读元数据时才拿到，以前拿到只放在内存里，重启就丢。现在单独存一张 `aw_dur_v1` 小表（专辑|曲目 → 秒，十几 KB，不重写几 MB 的封面缓存）；真拿不到时长就显示 `--:--`。',
+            '验证：Node + Edge 无头浏览器 CDP 实测，桌面版 38 项、安卓版 42 项全部通过。',
             '',
-            '**提示条压住控件**：原来在底部居中，播放页底下正好是进度条和三个按键，封面墙底下是 `48 / 53 张专辑`。现在固定顶部居中。',
-            '',
-            '**专辑列表第一行被切一半**：列表会滚到当前专辑居中，顶上那行只剩半个封面。现在滚动容器带渐变遮罩，只在真滚到中间时才从顶部淡出。',
-            '',
-            '另外：面板入场 0.5s → 0.32s、行级联 35ms → 18ms；窗口窄时标题自动收字号，底栏不再被顶出屏幕；启动器补 `--disable-features=Translate,TranslateUI --lang=zh-CN`，Edge 的翻译气泡不再弹；非播放页按 `Esc` 能可靠退出全屏。',
-            '',
-            '文件：`AlbumWall-1.7.1.exe`（35,328 字节）为 Windows 启动器，内置修复后的页面（与仓库 `index.html` 内容一致，仅换行符不同）；网页版用仓库里的 `index.html` 或线上版 https://quu-hqy.github.io/album-wall/ 。安卓端页面这次没动，APK 仍是 1.6.0。'
+            '文件：AlbumWall-1.7.2.exe、AlbumWall-1.7.2.apk；网页版见仓库 index.html 或 https://quu-hqy.github.io/album-wall/'
           )
           $notes = ($lines -join "`n")
           Set-Content -Path notes.md -Value $notes -Encoding utf8 -NoNewline
           gh release view "v$ver" *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload "v$ver" $exe --clobber
-            gh release edit "v$ver" --notes-file notes.md --title "v1.7.1 · 修掉真机跑出来的 8 处问题"
+            gh release upload "v$ver" $exe $apk --clobber
+            gh release edit "v$ver" --notes-file notes.md --title "v1.7.2 · 播放页不裁字、背景不跳色、双语歌词一起亮"
           } else {
-            gh release create "v$ver" $exe --target main --title "v1.7.1 · 修掉真机跑出来的 8 处问题" --notes-file notes.md
+            gh release create "v$ver" $exe $apk --target main --title "v1.7.2 · 播放页不裁字、背景不跳色、双语歌词一起亮" --notes-file notes.md
           }
