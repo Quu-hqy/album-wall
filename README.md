@@ -32,9 +32,9 @@
 
 | 平台 | 形态 | 文件 |
 | --- | --- | --- |
-| Windows | 单文件 exe（约 35 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.7.1.exe`](windows/AlbumWall-1.7.1.exe) |
+| Windows | 单文件 exe（约 36 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.7.2.exe`](windows/AlbumWall-1.7.2.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.6.0.apk`](android/AlbumWall-1.6.0.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.7.2.apk`](android/AlbumWall-1.7.2.apk) |
 
 三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
 
@@ -42,7 +42,7 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 
 ## 怎么用
 
-1. **Windows**：下载 `AlbumWall-1.7.1.exe`，双击运行。
+1. **Windows**：下载 `AlbumWall-1.7.2.exe`，双击运行。
 2. **网页版 / 其他系统**：下载 `index.html` 双击用浏览器打开，或者直接开[线上版](https://quu-hqy.github.io/album-wall/)。
 3. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
 4. **安卓上从文件管理器直接打开**：在任意文件管理器里点一个音频文件 →「打开方式」里会出现「我的专辑墙」，选中即播（单曲会作为一张临时专辑插到最前面）；系统分享面板里也能选它，效果一样。
@@ -94,18 +94,29 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 ## 目录
 
 ```
-windows/AlbumWall-1.7.1.exe     Windows 可执行版（约 35 KB，内置当前 index.html）
+windows/AlbumWall-1.7.2.exe     Windows 可执行版（约 36 KB，内置当前 index.html）
 windows/AlbumWall.cs          exe 的启动器源码（释放页面 + 找 Edge/Chrome 以独立配置打开）
 windows/build_exe.ps1         本机打包脚本（gzip 页面 → csc 编 winexe → 自动校验释放结果）
 windows/app.ico               exe 图标
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.6.0.apk   安卓安装包（原生 MediaPlayer 播放 + 通知栏五键 + 扫描缓存 + 文件管理器打开方式）
+android/AlbumWall-1.7.2.apk   安卓安装包（原生 MediaPlayer 播放 + 通知栏五键 + 扫描缓存 + 文件管理器打开方式）
 android/assets/index.html     安卓端页面源文件（与 APK 内页面一致，含 lyr / close 指令与外部打开入口）
 android/build_apk.ps1         本机打包脚本（aapt2 → javac → d8 → zipalign → apksigner）
 docs/demo.gif                 顶部那段 10 秒演示动图
 docs/                         截图
 ```
 
+## 更新记录
+
+**2026-12-31 · v1.7.2（播放页不裁字 · 全屏/改窗口背景不跳色 · 双语歌词原译文一起亮）**
+
+Windows `AlbumWall-1.7.2.exe`（36,352 字节）、网页版 `index.html`（86,405 字节）与安卓 `AlbumWall-1.7.2.apk`（versionCode 8 / versionName 1.7.2）一起更新，三端页面同时修复下面三处：
+
+- **播放页显示信息不全**：封面、标题、艺人原来各自按视口高度估算尺寸，矮窗口（如 1536×864）里几块加起来超过舞台高度，居中溢出后被上下裁掉。现在记录标题/艺人的基准字号，封面页每次显示或改窗口尺寸都按「整块内容 ≤ 舞台高度」循环等比收缩，直到封面、标题、艺人完整落在一屏内；切去歌词/曲目再切回、切歌都会重新算。
+- **全屏 / 不全屏时背景色会变**：窗口尺寸一变，封面宽度跟着变，但封面墙的滚动位置没重新对齐，离屏幕中线最近的专辑从当前这张变成了邻座，光晕颜色就被换成邻座封面的主色。现在 `resize` 先把当前专辑重新放回中线；播放页打开时不重选专辑，只重新适配尺寸；首页 `layout()` 也不再在播放页打开时改当前专辑。
+- **双语歌词译文亮、原文不亮**：同一时间戳的原文与译文以前被当成两行独立歌词，定位只命中最后一行。现在解析时把同一时间戳（差值 < 0.02 秒）的多行并成一组，组内原文与译文共享同一高亮状态（`.on` / `.d1` / `.d2` 一起变），滚动定位仍以该组原文行为准；译文行单独用小一号的字号（`.tl`，避开曲目行的 `.tr` 样式）。
+
+**验证**：本机用 Node + Edge 无头浏览器走 CDP 真跑页面。桌面版 38 项：双语歌词按组同亮同暗、1536×864 / 1280×720 / 1024×600 / 1920×1080 下封面与标题艺人全部落在舞台内、切歌词页再切回和切歌后仍一屏装下、改窗口尺寸前后背景色保持当前专辑主色不变。安卓版 42 项（模拟 `LocalMusic` 桥与 393×851 竖屏 / 360×640 / 851×393 横屏）：同样三项全部通过。两个安装包都核对过内嵌页面与仓库源文件一致。
 ## 更新记录
 
 **2026-12-28 · v1.7.1（拿真机当普通用户跑了三遍，修掉 8 处小毛病）**

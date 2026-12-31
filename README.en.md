@@ -48,6 +48,16 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.7.2 (Windows + web + Android)
+
+`windows/AlbumWall-1.7.2.exe` (36,352 bytes), the web `index.html` (86,405 bytes) and `android/AlbumWall-1.7.2.apk` (`versionCode 8` / `versionName 1.7.2`) ship together, all three with the same three fixes in the page:
+
+- **Player page cut off cover/title/artist.** Cover, title and artist each sized themselves from viewport height alone, so on short windows (e.g. 1536×864) the stack overflowed the centred stage and got clipped top and bottom. The page now records base title/artist sizes and, every time the hero view shows or the window resizes, scales cover and type down together until the whole block fits inside the stage; returning from lyrics/tracks or changing track re-runs it.
+- **Background colour changed between fullscreen and windowed.** A resize changes cover width without re-aligning the cover wall's scroll position, so the album nearest the screen centre switched from the current one to its neighbour and the ambient colour jumped to the neighbour's cover colour. `resize` now re-centres the current album first, the open player only refits the hero without re-picking an album, and home `layout()` never switches albums while the player is open.
+- **Bilingual lyrics: translation lit up without the original.** Lines sharing the same timestamp used to be two independent lyric rows and lookup only hit the last one. The parser now merges lines within 0.02 s into one group, so original and translation share the same highlight state (`.on` / `.d1` / `.d2` change together) and scroll anchoring uses the group's first line; the translation row uses its own smaller `.tl` class, avoiding the track-row `.tr` styles.
+
+**Verification:** Node + headless Edge driven over CDP against the real page. Desktop: 38 checks (bilingual group highlight/dim, hero fits at 1536×864 / 1280×720 / 1024×600 / 1920×1080, still fits after lyrics round-trip and track change, background colour stays on the current album's colour across resizes). Android: 42 checks with a mocked `LocalMusic` bridge at 393×851 portrait, 360×640 and 851×393 landscape, same three areas all passing. Both packages were checked to embed the same page as the repository source.
+
 ## What's new in v1.7.1 (Windows + web)
 
 `windows/AlbumWall-1.7.1.exe` (35,328 bytes) plus the web `index.html`. Android is untouched this round; the APK stays at 1.6.0.
@@ -190,8 +200,8 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 
 ```
 index.html                    the whole player (web version, also served by GitHub Pages)
-windows/AlbumWall-1.7.1.exe     Windows launcher (~35 KB, embeds the current index.html)
-android/AlbumWall-1.6.0.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
+windows/AlbumWall-1.7.2.exe     Windows launcher (~36 KB, embeds the current index.html)
+android/AlbumWall-1.7.2.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
 android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo
 docs/                         screenshots

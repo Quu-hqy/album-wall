@@ -11,7 +11,7 @@ $src  = Join-Path $repo 'index.html'
 $csc  = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 
-$ver = '1.7.1'
+$ver = '1.7.2'
 $out = Join-Path $here "AlbumWall-$ver.exe"
 $work = Join-Path $env:TEMP ("awexe_" + $ver)
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
