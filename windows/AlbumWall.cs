@@ -4,20 +4,51 @@
 // 固定目录很关键——网页版的「上次界面 / 曲目缓存」都写在 localStorage 里，
 // 而 file:// 的 localStorage 是按文件路径隔离的：每次换路径就等于换了一个新库。
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using Microsoft.Win32;
 
 static class Program
 {
+    static readonly string[] AudioExts = { ".mp3", ".m4a", ".flac", ".wav", ".ogg", ".aac", ".opus" };
+
+    static bool IsAudioFile(string path)
+    {
+        string ext = Path.GetExtension(path).ToLowerInvariant();
+        foreach (string e in AudioExts) if (e == ext) return true;
+        return false;
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
         bool extractOnly = false;
+        bool registerOnly = false;
+        var openFiles = new List<string>();
         foreach (string a in args)
         {
-            if (a == "/x" || a == "--extract-only") extractOnly = true;
+            if (a == "/x" || a == "--extract-only") { extractOnly = true; continue; }
+            if (a == "--register-only") { registerOnly = true; continue; }
+            if (string.IsNullOrEmpty(a) || a.StartsWith("/") || a.StartsWith("--")) continue;
+            try
+            {
+                if (File.Exists(a))
+                {
+                    if (IsAudioFile(a)) openFiles.Add(Path.GetFullPath(a));
+                }
+                else if (Directory.Exists(a))
+                {
+                    foreach (string f in Directory.GetFiles(a, "*.*", SearchOption.AllDirectories))
+                    {
+                        if (IsAudioFile(f)) openFiles.Add(Path.GetFullPath(f));
+                        if (openFiles.Count >= 200) break;
+                    }
+                }
+            }
+            catch { }
         }
 
         try
@@ -48,9 +79,18 @@ static class Program
 
             if (extractOnly) return 0;
 
+            string exePath = Assembly.GetExecutingAssembly().Location;
+            try { RegisterOpenWith(exePath); } catch { }
+            if (registerOnly) return 0;
+
             string profile = Path.Combine(home, "AlbumWall", "browser");
             Directory.CreateDirectory(profile);
             string exe = FindBrowser();
+            string url = new Uri(html).AbsoluteUri + "?aw=1";
+            if (openFiles.Count > 0)
+            {
+                foreach (string f in openFiles) url += "&open=" + Uri.EscapeDataString(f);
+            }
             if (exe != null)
             {
                 // 先关掉上一个仍在运行的专辑墙窗口（只匹配我们自己 profile 的浏览器进程）。
@@ -62,7 +102,6 @@ static class Program
                 // 不用 --start-fullscreen：那是浏览器级全屏，页面 JS 退不掉，按 Esc 只会反复弹
                 // “按住 Esc 退出全屏”。改为最大化窗口 + ?aw=1，由页面在第一次点击/按键时用
                 // Fullscreen API 进入全屏，之后 F 和 Esc 都能正常切换/退出。
-                string url = new Uri(html).AbsoluteUri + "?aw=1";
                 var psi = new ProcessStartInfo(exe)
                 {
                     UseShellExecute = false,
@@ -71,6 +110,9 @@ static class Program
                               + " --user-data-dir=\"" + profile + "\""
                               + " --no-first-run --no-default-browser-check"
                               + " --lang=zh-CN --disable-features=Translate,TranslateUI"
+                              + (openFiles.Count > 0
+                                  ? " --allow-file-access-from-files --autoplay-policy=no-user-gesture-required"
+                                  : "")
                 };
                 try
                 {
@@ -79,7 +121,7 @@ static class Program
                 }
                 catch { /* 起不来就退回默认浏览器 */ }
             }
-            Process.Start(new ProcessStartInfo(html) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(openFiles.Count > 0 ? url : html) { UseShellExecute = true });
             return 0;
         }
         catch (Exception e)
@@ -95,6 +137,90 @@ static class Program
             catch { }
             return 1;
         }
+    }
+
+    /// 把当前 exe 注册到 HKCU 的「打开方式」列表，支持直接右键音乐文件选择本应用
+    static void RegisterOpenWith(string exePath)
+    {
+        try
+        {
+            string exeName = Path.GetFileName(exePath);
+            string progId = "AlbumWall.MusicFile";
+            string icon = "\"" + exePath + "\",0";
+            string openCmd = "\"" + exePath + "\" \"%1\"";
+
+            using (RegistryKey app = Registry.CurrentUser.CreateSubKey(@"Software\Classes\Applications\" + exeName))
+            {
+                if (app == null) return;
+                app.SetValue("FriendlyAppName", "我的专辑墙");
+                app.SetValue("ApplicationName", "我的专辑墙");
+                using (RegistryKey ic = app.CreateSubKey("DefaultIcon")) ic.SetValue("", icon);
+                using (RegistryKey cmd = app.CreateSubKey(@"shell\open\command")) cmd.SetValue("", openCmd);
+                using (RegistryKey st = app.CreateSubKey("SupportedTypes"))
+                {
+                    foreach (string ext in AudioExts) st.SetValue(ext, "");
+                }
+            }
+
+            using (RegistryKey pid = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + progId))
+            {
+                pid.SetValue("", "AlbumWall 音乐文件");
+                pid.SetValue("FriendlyTypeName", "AlbumWall 音乐文件");
+                using (RegistryKey appk = pid.CreateSubKey("Application"))
+                {
+                    appk.SetValue("ApplicationName", "我的专辑墙");
+                    appk.SetValue("ApplicationIcon", icon);
+                    using (RegistryKey st = appk.CreateSubKey("SupportedTypes"))
+                    {
+                        foreach (string ext in AudioExts) st.SetValue(ext, "");
+                    }
+                }
+                using (RegistryKey ic = pid.CreateSubKey("DefaultIcon")) ic.SetValue("", icon);
+                using (RegistryKey cmd = pid.CreateSubKey(@"shell\open\command")) cmd.SetValue("", openCmd);
+            }
+
+            foreach (string ext in AudioExts)
+            {
+                using (RegistryKey ow = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + ext + @"\OpenWithProgids"))
+                {
+                    if (ow != null) ow.SetValue(progId, "");
+                }
+            }
+
+            string capPath = @"Software\AlbumWall\Capabilities";
+            using (RegistryKey cap = Registry.CurrentUser.CreateSubKey(capPath))
+            {
+                cap.SetValue("ApplicationName", "我的专辑墙");
+                cap.SetValue("ApplicationDescription", "本地专辑墙音乐播放器");
+                cap.SetValue("ApplicationIcon", icon);
+                using (RegistryKey fa = cap.CreateSubKey("FileAssociations"))
+                {
+                    foreach (string ext in AudioExts) fa.SetValue(ext, progId);
+                }
+            }
+            using (RegistryKey ra = Registry.CurrentUser.CreateSubKey(@"Software\RegisteredApplications"))
+            {
+                ra.SetValue("AlbumWall", capPath);
+            }
+
+            // 清理旧版本 exe 名留下的「打开方式」项，避免列表里越积越多
+            using (RegistryKey apps = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Applications", true))
+            {
+                if (apps != null)
+                {
+                    foreach (string name in apps.GetSubKeyNames())
+                    {
+                        if (name.Equals(exeName, StringComparison.OrdinalIgnoreCase)) continue;
+                        if (name.StartsWith("AlbumWall-", StringComparison.OrdinalIgnoreCase)
+                            && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                        {
+                            try { apps.DeleteSubKeyTree(name); } catch { }
+                        }
+                    }
+                }
+            }
+        }
+        catch { }
     }
 
     /// 结束所有使用本应用专属 profile 的浏览器主进程（不会碰用户日常浏览器窗口）

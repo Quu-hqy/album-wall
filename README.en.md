@@ -49,6 +49,13 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
 
+## What's new in v1.7.7 (Windows + web + Android)
+
+`windows/AlbumWall-1.7.7.exe` (173,568 bytes), the web `index.html` (99,509 bytes) and `android/AlbumWall-1.7.7.apk` (`versionCode 10707` / `versionName 1.7.7`, 450,854 bytes) ship together.
+
+- **Taskbar icon.** The page's `<link rel="icon">` and `<title>` were sitting inside `<body>`, so Chromium's `--app` window could not pick up the favicon and fell back to the default white wireframe globe on the taskbar. Both are now back inside `<head>`, with `sizes="64x64"` on the icon, so the Edge app window uses the cream turntable artwork.
+- **Open with.** On launch the exe registers its current `Applications\AlbumWall-*.exe` entry, the `AlbumWall.MusicFile` ProgID, and `OpenWithProgids` / Capabilities for `.mp3/.m4a/.flac/.wav/.ogg/.aac/.opus` under `HKCU`, cleaning up old version keys; right-clicking a music file → Open with now lists 我的专辑墙. When started with a music file or folder path, the launcher passes it to the page through `?open=` with `--allow-file-access-from-files` and `--autoplay-policy=no-user-gesture-required`; the page imports the selected files, jumps to the matching track and starts playback.
+- **Verification.** The new 8-check favicon/open-with suite, the 38 desktop checks, the 42 Android checks and the 18 cover checks all pass. The exe's extracted page md5 is `7301AC0EB03DAAE6D42FC349264A0FEE`; the APK page md5 is `F98159744556B4A56389D1A62E204AC2` and matches `android/assets/index.html`; `aapt2 dump badging` reports `versionCode 10707` / `versionName 1.7.7`.
 ## What's new in v1.7.6 (Windows + web + Android)
 
 `windows/AlbumWall-1.7.6.exe` (168,960 bytes), the web `index.html` (97,091 bytes) and `android/AlbumWall-1.7.6.apk` (`versionCode 10706` / `versionName 1.7.6`, 450,854 bytes) are rebuilt together under the one-version rule. The web UI is unchanged and the exe was rebuilt only for the version bump; the fix is on Android.
@@ -61,7 +68,7 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 
 `windows/AlbumWall-1.7.5.exe` (168,960 bytes), the web `index.html` (97,091 bytes) and `android/AlbumWall-1.7.5.apk` (`versionCode 10705` / `versionName 1.7.5`, 446,758 bytes) ship together. UI and playback logic are unchanged — this round only replaces the app icon across the three builds and keeps one version number.
 
-- **Windows.** `windows/app.ico` is now a multi-size icon (16 / 24 / 32 / 48 / 64 / 128 / 256 px): the cream top-down turntable centred with tighter margins and rounded transparent outer corners; the exe grows from 37 KB to about 165 KB because of the icon bitmaps.
+- **Windows.** `windows/app.ico` is now a multi-size icon (16 / 24 / 32 / 48 / 64 / 128 / 256 px): the cream top-down turntable centred with tighter margins and rounded transparent outer corners; the exe grows from 37 KB to about 170 KB because of the icon bitmaps.
 - **Android.** Every density of `ic_launcher.png` and the adaptive foreground `ic_launcher_foreground.png` uses the same artwork; adaptive background `icon_bg` changes from `#0B0B0F` to the icon's slate `#414247`, and the foreground is scaled into the 66dp safe circle so launcher masks never clip the turntable corners.
 - **Web.** A 64 px base64 favicon is embedded in `index.html`'s `<head>`, so tabs and bookmarks show the new icon.
 - **Verification.** The rebuilt APK's xxxhdpi launcher and foreground were extracted and checked for clipping; `aapt2 dump badging` reports `versionCode 10705` / `versionName 1.7.5`; the exe icon was extracted and confirmed, and page extraction matches the repository page (md5 `3BA57F45152B531CC45D97D46C2A491D`).
@@ -227,8 +234,8 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 ```
 VERSION                       single source of the version number (exe, APK, release, docs)
 index.html                    the whole player (web version, also served by GitHub Pages)
-windows/AlbumWall-1.7.6.exe     Windows launcher (~165 KB, embeds the current index.html)
-android/AlbumWall-1.7.6.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
+windows/AlbumWall-1.7.7.exe     Windows launcher (~170 KB, embeds the current index.html)
+android/AlbumWall-1.7.7.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
 android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo
 docs/                         screenshots

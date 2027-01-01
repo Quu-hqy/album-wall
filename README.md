@@ -32,17 +32,17 @@
 
 | 平台 | 形态 | 文件 |
 | --- | --- | --- |
-| Windows | 单文件 exe（约 165 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.7.6.exe`](windows/AlbumWall-1.7.6.exe) |
+| Windows | 单文件 exe（约 170 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.7.7.exe`](windows/AlbumWall-1.7.7.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.7.6.apk`](android/AlbumWall-1.7.6.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.7.7.apk`](android/AlbumWall-1.7.7.apk) |
 
-三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 165 KB 左右。
+三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 170 KB 左右。
 
 exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/latest) 里，点头像旁边的 `Download` 就能拿。
 
 ## 怎么用
 
-1. **Windows**：下载 `AlbumWall-1.7.6.exe`，双击运行。
+1. **Windows**：下载 `AlbumWall-1.7.7.exe`，双击运行。
 2. **网页版 / 其他系统**：下载 `index.html` 双击用浏览器打开，或者直接开[线上版](https://quu-hqy.github.io/album-wall/)。
 3. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
 4. **安卓上从文件管理器直接打开**：在任意文件管理器里点一个音频文件 →「打开方式」里会出现「我的专辑墙」，选中即播（单曲会作为一张临时专辑插到最前面）；系统分享面板里也能选它，效果一样。
@@ -95,12 +95,12 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 
 ```
 VERSION                       全项目唯一的版本号来源（exe、APK、Release、文档都指向它）
-windows/AlbumWall-1.7.6.exe     Windows 可执行版（约 165 KB，内置当前 index.html）
+windows/AlbumWall-1.7.7.exe     Windows 可执行版（约 170 KB，内置当前 index.html）
 windows/AlbumWall.cs          exe 的启动器源码（释放页面 + 关闭旧实例 + 找 Edge/Chrome 以独立配置打开）
 windows/build_exe.ps1         本机打包脚本（读 VERSION → gzip 页面 → csc 编 winexe → 自动校验释放结果）
 windows/app.ico               exe 图标
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.7.6.apk   安卓安装包（原生 MediaPlayer 播放 + 通知栏五键 + 扫描缓存 + 文件管理器打开方式）
+android/AlbumWall-1.7.7.apk   安卓安装包（原生 MediaPlayer 播放 + 通知栏五键 + 扫描缓存 + 文件管理器打开方式）
 android/assets/index.html     安卓端页面源文件（与 APK 内页面一致，含 lyr / close 指令与外部打开入口）
 android/build_apk.ps1         本机打包脚本（读 VERSION 生成 versionCode/versionName → aapt2 → javac → d8 → zipalign → apksigner）
 docs/demo.gif                 顶部那段 10 秒演示动图
@@ -109,6 +109,13 @@ docs/                         截图
 
 ## 更新记录
 
+**2027-01-01 · v1.7.7（修复运行窗口任务栏图标 + 音乐文件「打开方式」）**
+
+Windows `AlbumWall-1.7.7.exe`（173,568 字节）、网页版 `index.html`（99,509 字节）与安卓 `AlbumWall-1.7.7.apk`（versionCode 10707 / versionName 1.7.7，450,854 字节）同步重建。
+
+- **任务栏图标**：`index.html` 的 `<link rel="icon">` 与 `<title>` 原先写在 `<body>` 里，Chromium 的 `--app` 窗口取不到 favicon，任务栏只能显示系统默认的白色线框地球。现在把两者移回 `<head>` 并为图标标注 `sizes="64x64"`，Edge 应用窗口直接使用米白黑胶唱机图标。
+- **打开方式**：exe 启动时在 `HKCU` 注册当前 exe 的 `Applications\AlbumWall-*.exe` 项、`AlbumWall.MusicFile` ProgID，以及 `.mp3/.m4a/.flac/.wav/.ogg/.aac/.opus` 的 `OpenWithProgids` 与 Capabilities，并自动清理旧版本项；右键音乐文件 →「打开方式」会出现「我的专辑墙」。带音乐文件或文件夹路径启动时，启动器通过 `?open=` 把路径传给页面，并以 `--allow-file-access-from-files`、`--autoplay-policy=no-user-gesture-required` 启动专属浏览器窗口；页面导入所选文件后自动定位到对应曲目并开始播放。
+- **验证**：新增 8 项 favicon / 本地文件打开测试、桌面 38 项回归、安卓 42 项回归与封面 18 项回归全部通过；exe 释放页面 md5 `7301AC0EB03DAAE6D42FC349264A0FEE`，APK 内嵌页面 md5 `F98159744556B4A56389D1A62E204AC2` 与源文件一致，`aapt2 dump badging` 确认 versionCode 10707 / versionName 1.7.7。
 **2027-01-01 · v1.7.6（修复安卓播放页把真实专辑封面显示成蓝色占位图）**
 
 Windows `AlbumWall-1.7.6.exe`（168,960 字节）、网页版 `index.html`（97,091 字节）与安卓 `AlbumWall-1.7.6.apk`（versionCode 10706 / versionName 1.7.6，450,854 字节）按三端同号规则一起重建。网页版界面未改动，exe 仅随版本号重新打包，修复集中在安卓端。
