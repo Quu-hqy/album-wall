@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: sync-and-release
+  cancel-in-progress: true
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -23,16 +27,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p android/assets
-          curl -fsSL --retry 3 --retry-delay 2 -o index.html "https://aka.doubaocdn.com/s/qvMTn6QOb0"
-          curl -fsSL --retry 3 --retry-delay 2 -o README.md "https://aka.doubaocdn.com/s/J90xKVBHfV"
-          curl -fsSL --retry 3 --retry-delay 2 -o README.en.md "https://aka.doubaocdn.com/s/2wsJ65bQ6Y"
-          curl -fsSL --retry 3 --retry-delay 2 -o VERSION "https://aka.doubaocdn.com/s/riLJGk1s0I"
-          curl -fsSL --retry 3 --retry-delay 2 -o android/assets/index.html "https://aka.doubaocdn.com/s/vbeqbg71Ad"
-          curl -fsSL --retry 3 --retry-delay 2 -o android/build_apk.ps1 "https://aka.doubaocdn.com/s/82aflVTAUd"
-          curl -fsSL --retry 3 --retry-delay 2 -o windows/build_exe.ps1 "https://aka.doubaocdn.com/s/YOAVi6ZQ9c"
-          curl -fsSL --retry 3 --retry-delay 2 -o windows/AlbumWall.cs "https://aka.doubaocdn.com/s/IWfe3Qja8J"
-          curl -fsSL --retry 3 --retry-delay 2 -o android/AlbumWall-1.7.7.apk "https://aka.doubaocdn.com/s/EizlPc7RfN"
-          curl -fsSL --retry 3 --retry-delay 2 -o windows/app.ico "https://aka.doubaocdn.com/s/paQAeoe8Sp"
+          CURL="curl -4 -fsSL --connect-timeout 10 --max-time 90 --retry 3 --retry-delay 2"
+          $CURL -o index.html "https://aka.doubaocdn.com/s/qvMTn6QOb0"
+          $CURL -o README.md "https://aka.doubaocdn.com/s/J90xKVBHfV"
+          $CURL -o README.en.md "https://aka.doubaocdn.com/s/2wsJ65bQ6Y"
+          $CURL -o VERSION "https://aka.doubaocdn.com/s/riLJGk1s0I"
+          $CURL -o android/assets/index.html "https://aka.doubaocdn.com/s/vbeqbg71Ad"
+          $CURL -o android/build_apk.ps1 "https://aka.doubaocdn.com/s/82aflVTAUd"
+          $CURL -o windows/build_exe.ps1 "https://aka.doubaocdn.com/s/YOAVi6ZQ9c"
+          $CURL -o windows/AlbumWall.cs "https://aka.doubaocdn.com/s/IWfe3Qja8J"
+          $CURL -o android/AlbumWall-1.7.7.apk "https://aka.doubaocdn.com/s/EizlPc7RfN"
+          $CURL -o windows/app.ico "https://aka.doubaocdn.com/s/paQAeoe8Sp"
           ls -l index.html README.md README.en.md VERSION android/assets/index.html android/AlbumWall-1.7.7.apk windows/app.ico windows/AlbumWall.cs windows/build_exe.ps1 android/build_apk.ps1
           ver=$(tr -d '\r\n' < VERSION)
           echo "VERSION=$ver"
