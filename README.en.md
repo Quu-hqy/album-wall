@@ -10,8 +10,8 @@ Every album in that GIF is generated in code — 8 demo albums with canvas-drawn
 
 ## What it is
 
-- **Zero-dependency single HTML file.** No build step, no bundler, no framework, no network calls. `index.html` (~74 KB) *is* the whole app: MP3/M4A/FLAC tag parsing, cover extraction, LRC lyrics, layout and playback.
-- **100 KB Windows launcher.** A tiny PE executable that ships the same page as an embedded resource, drops it into the temp folder and hands it to the system browser. No Chromium inside — that's why it's 100 KB instead of 100 MB.
+- **Zero-dependency single HTML file.** No build step, no bundler, no framework, no network calls. `index.html` (~95 KB including an inline 64 px favicon) *is* the whole app: MP3/M4A/FLAC tag parsing, cover extraction, LRC lyrics, layout and playback.
+- **165 KB Windows launcher.** A tiny PE executable that ships the same page as an embedded resource, drops it into the temp folder and hands it to the system browser. No Chromium inside — that's why it's 165 KB instead of 100 MB.
 - **Android shell.** A WebView app plus a foreground playback service (package `com.album.wall`), so playback survives screen-off. The media notification has five actions — 词 (lyrics) / previous / play-pause / next / ✕ (close) — with the middle three shown when collapsed.
 
 ## Why it exists
@@ -48,6 +48,23 @@ The wheel is context-aware: on the wall one notch changes albums, inside an albu
 1. **No repeat-one, no shuffle.** Playback is a cassette's A/B side: tracks run in order, and when a side ends it stops at the beginning instead of jumping into another album.
 2. **No playlists.** The album is the only unit of organisation.
 3. **No streaming, no scraping, no tag writing.** Read-only.
+
+## What's new in v1.7.6 (Windows + web + Android)
+
+`windows/AlbumWall-1.7.6.exe` (168,960 bytes), the web `index.html` (97,091 bytes) and `android/AlbumWall-1.7.6.apk` (`versionCode 10706` / `versionName 1.7.6`, 450,854 bytes) are rebuilt together under the one-version rule. The web UI is unchanged and the exe was rebuilt only for the version bump; the fix is on Android.
+
+- **Cause.** The home wall, album list and player all request covers for the same album at once, and the old page shared one album-level candidate index between every `<img>`. When one request failed, the images raced over that index; a later one saw the candidates "exhausted", generated the blue placeholder cover and wrote it back to the album, while list thumbnails that had already loaded kept the real artwork. On the native side the whole album shared one cover token pointing at its first track, so a first track without embedded art could not fall back to later tracks with art; transient read errors were also cached as "no cover" permanently.
+- **Fix.** Each Android-page image now keeps its own candidate list, request id and retry counter: a failed candidate is retried once with the same URL, then the next track's cover is tried, and only when every candidate fails is the placeholder generated and synced across all views of that album; a late real cover cancels the placeholder fallback. Native scanning and cache restore now register one cover token per track, serialize cover reads per token, and cache only a confirmed "no embedded picture" result while leaving transient errors uncached for retry.
+- **Verification.** The new 18-check cover suite passes (concurrent home/player loads, slow-failure retry, flaky 404 retry, no-art fallback, list → player → next track → close flow); the existing 42 Android checks and 38 desktop checks also pass. The page inside the APK (md5 `F98159744556B4A56389D1A62E204AC2`) matches `android/assets/index.html`, and `aapt2 dump badging` reports `versionCode 10706` / `versionName 1.7.6`.
+
+## What's new in v1.7.5 (Windows + web + Android)
+
+`windows/AlbumWall-1.7.5.exe` (168,960 bytes), the web `index.html` (97,091 bytes) and `android/AlbumWall-1.7.5.apk` (`versionCode 10705` / `versionName 1.7.5`, 446,758 bytes) ship together. UI and playback logic are unchanged — this round only replaces the app icon across the three builds and keeps one version number.
+
+- **Windows.** `windows/app.ico` is now a multi-size icon (16 / 24 / 32 / 48 / 64 / 128 / 256 px): the cream top-down turntable centred with tighter margins and rounded transparent outer corners; the exe grows from 37 KB to about 165 KB because of the icon bitmaps.
+- **Android.** Every density of `ic_launcher.png` and the adaptive foreground `ic_launcher_foreground.png` uses the same artwork; adaptive background `icon_bg` changes from `#0B0B0F` to the icon's slate `#414247`, and the foreground is scaled into the 66dp safe circle so launcher masks never clip the turntable corners.
+- **Web.** A 64 px base64 favicon is embedded in `index.html`'s `<head>`, so tabs and bookmarks show the new icon.
+- **Verification.** The rebuilt APK's xxxhdpi launcher and foreground were extracted and checked for clipping; `aapt2 dump badging` reports `versionCode 10705` / `versionName 1.7.5`; the exe icon was extracted and confirmed, and page extraction matches the repository page (md5 `3BA57F45152B531CC45D97D46C2A491D`).
 
 ## What's new in v1.7.4 (Windows + web + Android)
 
@@ -210,8 +227,8 @@ Shell (`classes.dex`, manifest) is unchanged from v1.2; only `assets/index.html`
 ```
 VERSION                       single source of the version number (exe, APK, release, docs)
 index.html                    the whole player (web version, also served by GitHub Pages)
-windows/AlbumWall-1.7.4.exe     Windows launcher (~37 KB, embeds the current index.html)
-android/AlbumWall-1.7.4.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
+windows/AlbumWall-1.7.6.exe     Windows launcher (~165 KB, embeds the current index.html)
+android/AlbumWall-1.7.6.apk   Android build (native MediaPlayer output + five-button notification + scan cache)
 android/assets/index.html     Android page source (same page as inside the APK, with lyr / close commands)
 docs/demo.gif                 10-second demo
 docs/                         screenshots

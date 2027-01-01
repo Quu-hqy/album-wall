@@ -841,35 +841,97 @@ var g = drawCover(al.title || '未分类', hash(al.title || ''), al.artist || ''
 al.cover = g.url; al._color = g.color; al._gen = 1;
 return al.cover;
 }
+function coverRetryUrl(u, n) {
+return /^(data|blob):/i.test(u) ? u : u + (u.indexOf('?') >= 0 ? '&' : '?') + '_r=' + n;
+}
+function coverBindOther(album, url) {
+var all = document.querySelectorAll('img');
+for (var i = 0; i < all.length; i++) {
+var el = all[i];
+if (el._coverAlbum !== album) continue;
+el._coverReq = (el._coverReq || 0) + 1;
+el.onerror = null; el.onload = null;
+if (el.getAttribute('src') !== url) el.src = url;
+}
+}
+function coverGenerated(album, idx) {
+if (!album._gen) {
+var g = drawCover(album.title || '未分类', hash(album.title || ''), album.artist || '');
+album.cover = g.url; album._color = g.color; album._gen = 1; album._okCover = '';
+}
+var url = album.cover;
+coverBindOther(album, url);
+if (albums[active] === album) setColor(album.color);
+if (player.classList.contains('show') && albums[ai] === album) playerState();
+}
+function coverAdopt(album, url, except) {
+if (!album._okCover) album._okCover = url;
+var best = album._okCover, wasGen = !!album._gen;
+if (album.cover !== best || wasGen) { album.cover = best; album._color = null; album._gen = 0; }
+if (!wasGen) return;
+/* 之前某张图退回生成封面，现在另一张图拿到了真实封面：把其余图重新绑回真实封面 */
+var all = document.querySelectorAll('img');
+for (var i = 0; i < all.length; i++) {
+var el = all[i];
+if (el === except || el._coverAlbum !== album) continue;
+if (String(el.getAttribute('src') || '').indexOf('data:') === 0) bindCoverImg(el, album, el._coverIdx);
+}
+if (albums[active] === album) setColor(album.color);
+if (player.classList.contains('show') && albums[ai] === album) {
+var pIm = $('#pimg');
+if (pIm && pIm !== except && String(pIm.getAttribute('src') || '').indexOf('data:') === 0) bindCoverImg(pIm, album, ai);
+}
+}
 function bindCoverImg(im, album, idx) {
-im.src = coverSrc(album);
+var req = (im._coverReq = (im._coverReq || 0) + 1);
+im._coverAlbum = album;
+im._coverIdx = idx;
+if (!album) { im.onerror = null; im.onload = null; return; }
+if (album._gen && album.cover) {
+im.onerror = null; im.onload = null;
+if (im.getAttribute('src') !== album.cover) im.src = album.cover;
+return;
+}
+/* 每张 img 独立维护候选与重试状态：同一专辑的首页图、列表图和播放页图同时加载时互不抢占 */
+var list = [], seen = {};
+function add(u) { if (u && !seen[u]) { seen[u] = 1; list.push(u); } }
+add(album._okCover);
+add(album.cover);
+if (album._covers) for (var ci = 0; ci < album._covers.length; ci++) add(album._covers[ci]);
+if (!list.length) { im.onerror = null; im.onload = null; coverGenerated(album, idx); return; }
+var pos = 0, retries = 0, finished = false, tried = {};
+function stop() { finished = true; }
+im.onload = function () {
+if (im._coverReq !== req || finished) return;
+var raw = im._coverRaw || '';
+if (raw) coverAdopt(album, raw, im);
+};
 im.onerror = function () {
-/* 优先尝试该专辑下其他曲目的不同封面 URL */
-if (album._covers && album._coverIdx < album._covers.length) {
-var nextUrl = album._covers[album._coverIdx++];
-if (nextUrl && nextUrl !== album.cover) {
-album.cover = nextUrl;
-album._color = null;
-im.src = nextUrl;
+if (im._coverReq !== req || finished) return;
+if (!im.getAttribute('src')) return;
+var cur = im._coverRaw || '';
+/* 本地封面服务偶发失败（读取内嵌图超时/被占用）先原图重试一次，别急着换成生成封面 */
+if (cur && retries < 1 && !/^(data|blob):/i.test(cur)) {
+retries++;
+im.src = coverRetryUrl(cur, retries);
+return;
+}
+retries = 0;
+while (++pos < list.length) {
+var next = list[pos];
+if (next && !tried[next]) {
+tried[next] = 1;
+im._coverRaw = next;
+im.src = next;
 return;
 }
 }
-if (album._gen) return;
-album._gen = 1;
-var g = drawCover(album.title || '未分类', hash(album.title || ''), album.artist || '');
-album.cover = g.url; album._color = g.color;
-im.src = g.url;
-/* 同步刷新首页、列表与播放页中同一张专辑的封面 */
-if (typeof idx === 'number' && items[idx]) {
-var railImg = items[idx].querySelector('img');
-if (railImg && railImg !== im && railImg.getAttribute('src') !== g.url) railImg.src = g.url;
-}
-if (albums[active] === album) setColor(g.color);
-if (player.classList.contains('show') && albums[ai] === album) {
-var pIm = $('#pimg');
-if (pIm && pIm.getAttribute('src') !== g.url) pIm.src = g.url;
-}
+stop(); im.onload = null; im.onerror = null;
+coverGenerated(album, idx);
 };
+tried[list[0]] = 1;
+im._coverRaw = list[0];
+im.src = list[0];
 }
 
 /* ---------- 首页 ---------- */
@@ -1162,7 +1224,6 @@ view = ''; player.classList.remove('lyr', 'tl'); $('#lyrBtn').setAttribute('aria
 var art = items[a].firstChild, from = art.getBoundingClientRect();
 player.classList.add('show'); player.setAttribute('aria-hidden', 'false');
 root.classList.add('pOn');
-$('#pimg').removeAttribute('src');
 fillPlayer();
 var to = pcover.getBoundingClientRect();
 requestAnimationFrame(function () { player.classList.add('open'); });

@@ -32,17 +32,17 @@
 
 | 平台 | 形态 | 文件 |
 | --- | --- | --- |
-| Windows | 单文件 exe（约 37 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.7.4.exe`](windows/AlbumWall-1.7.4.exe) |
+| Windows | 单文件 exe（约 165 KB），双击即用，页面释放到 `%LOCALAPPDATA%\AlbumWall\app` 后交给系统里的 Edge/Chrome 以独立配置目录打开 | [`windows/AlbumWall-1.7.6.exe`](windows/AlbumWall-1.7.6.exe) |
 | 任意桌面系统 | 单文件网页版，用浏览器打开就是同一个界面；也可以直接看[线上版](https://quu-hqy.github.io/album-wall/) | [`index.html`](index.html) |
-| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.7.4.apk`](android/AlbumWall-1.7.4.apk) |
+| Android | APK，WebView 壳 + 前台服务（包名 `com.album.wall`，原生 `MediaPlayer` 出声 + 音频焦点 + 唤醒锁，120Hz 渲染优化 + 通知栏五键：词 / 上一首 / 播放 / 下一首 / ✕，文件管理器里可直接「用专辑墙打开」音频） | [`android/AlbumWall-1.7.6.apk`](android/AlbumWall-1.7.6.apk) |
 
-三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 100 KB。
+三者跑的是同一套界面逻辑。exe 里不含浏览器内核，页面是内嵌在程序里的，运行时释放出来交给系统浏览器，所以只有 165 KB 左右。
 
 exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/latest) 里，点头像旁边的 `Download` 就能拿。
 
 ## 怎么用
 
-1. **Windows**：下载 `AlbumWall-1.7.4.exe`，双击运行。
+1. **Windows**：下载 `AlbumWall-1.7.6.exe`，双击运行。
 2. **网页版 / 其他系统**：下载 `index.html` 双击用浏览器打开，或者直接开[线上版](https://quu-hqy.github.io/album-wall/)。
 3. **Android**：安装 APK → 「扫描本地音乐」读取系统媒体库；长按按钮可以用系统文件选择器指定文件夹。
 4. **安卓上从文件管理器直接打开**：在任意文件管理器里点一个音频文件 →「打开方式」里会出现「我的专辑墙」，选中即播（单曲会作为一张临时专辑插到最前面）；系统分享面板里也能选它，效果一样。
@@ -95,12 +95,12 @@ exe 和 APK 都在 [Releases](https://github.com/Quu-hqy/album-wall/releases/lat
 
 ```
 VERSION                       全项目唯一的版本号来源（exe、APK、Release、文档都指向它）
-windows/AlbumWall-1.7.4.exe     Windows 可执行版（约 37 KB，内置当前 index.html）
+windows/AlbumWall-1.7.6.exe     Windows 可执行版（约 165 KB，内置当前 index.html）
 windows/AlbumWall.cs          exe 的启动器源码（释放页面 + 关闭旧实例 + 找 Edge/Chrome 以独立配置打开）
 windows/build_exe.ps1         本机打包脚本（读 VERSION → gzip 页面 → csc 编 winexe → 自动校验释放结果）
 windows/app.ico               exe 图标
 index.html                    同一套界面的源码，也是网页版
-android/AlbumWall-1.7.4.apk   安卓安装包（原生 MediaPlayer 播放 + 通知栏五键 + 扫描缓存 + 文件管理器打开方式）
+android/AlbumWall-1.7.6.apk   安卓安装包（原生 MediaPlayer 播放 + 通知栏五键 + 扫描缓存 + 文件管理器打开方式）
 android/assets/index.html     安卓端页面源文件（与 APK 内页面一致，含 lyr / close 指令与外部打开入口）
 android/build_apk.ps1         本机打包脚本（读 VERSION 生成 versionCode/versionName → aapt2 → javac → d8 → zipalign → apksigner）
 docs/demo.gif                 顶部那段 10 秒演示动图
@@ -108,6 +108,22 @@ docs/                         截图
 ```
 
 ## 更新记录
+
+**2027-01-01 · v1.7.6（修复安卓播放页把真实专辑封面显示成蓝色占位图）**
+
+Windows `AlbumWall-1.7.6.exe`（168,960 字节）、网页版 `index.html`（97,091 字节）与安卓 `AlbumWall-1.7.6.apk`（versionCode 10706 / versionName 1.7.6，450,854 字节）按三端同号规则一起重建。网页版界面未改动，exe 仅随版本号重新打包，修复集中在安卓端。
+
+- **原因**：首页、专辑列表、播放页会同时对同一专辑请求封面，旧逻辑让多个 `<img>` 共用专辑级候选索引；一个请求失败时会互相抢占候选，后到者直接判定封面耗尽并生成蓝色占位图写回专辑，但列表里已加载完成的图仍是真实封面。原生层给整张专辑只登记第一首歌的封面 token，第一首没有内嵌图时无法回退到后面有图的曲目；缓存读取还把偶发异常当成“无封面”永久缓存。
+- **修复**：安卓页面每张图独立维护候选列表、请求代号与重试次数，同一候选失败先原图重试一次再换下一首曲目，所有候选都失败才生成占位封面，并同步同专辑所有视图；真实封面加载成功后会撤销之前的占位回退。原生扫描与缓存恢复改为每首歌各自登记封面 token，封面读取加并发锁，并区分“确实无内嵌封面（才负缓存）”与“读取异常（不缓存，下次可重试）”。
+- **验证**：新增封面回归 18 项（并发加载首页与播放页、慢失败重试、偶发 404、无封面回退、列表→播放页→切歌→退出全流程）全部通过；安卓既有回归 42 项、桌面回归 38 项全部通过；APK 内嵌页面 md5 `F98159744556B4A56389D1A62E204AC2` 与 `android/assets/index.html` 一致，`aapt2 dump badging` 确认 versionCode 10706 / versionName 1.7.6。
+**2026-12-31 · v1.7.5（三端统一换成米白黑胶唱机图标）**
+
+Windows `AlbumWall-1.7.5.exe`（168,960 字节）、网页版 `index.html`（97,091 字节）与安卓 `AlbumWall-1.7.5.apk`（versionCode 10705 / versionName 1.7.5，446,758 字节）一起更新。界面与播放逻辑没有改动，本次只换应用图标并同步三端版本号。
+
+- **Windows**：`windows/app.ico` 换成多尺寸图标（16 / 24 / 32 / 48 / 64 / 128 / 256 px），以米白俯视唱机居中、暗边收紧，外框做圆角透明；exe 体积因图标资源从 37 KB 增至 165 KB 左右。
+- **Android**：各密度 `ic_launcher.png` 与自适应前景 `ic_launcher_foreground.png` 换成同一张图；自适应图标背景 `icon_bg` 从 `#0B0B0F` 改为图标同款深灰 `#414247`，前景缩到 66dp 安全区内，圆形遮罩下不会裁掉转盘四角。
+- **网页版**：`index.html` 的 `<head>` 内嵌 64 px base64 favicon，浏览器标签页与书签直接显示新图标。
+- **验证**：从重建后的 APK 里解出 xxxhdpi 图标与前景核对无裁切，`aapt2 dump badging` 确认 versionCode 10705 / versionName 1.7.5；exe 通过图标提取确认已嵌入新图标，页面释放校验通过（内嵌页面 md5 `3BA57F45152B531CC45D97D46C2A491D`）。
 
 **2026-12-31 · v1.7.4（exe 全屏可以正常退出：F 切换、Esc 退出）**
 
