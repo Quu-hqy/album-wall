@@ -2,7 +2,7 @@ name: sync-and-release
 
 # 本机的网络到 github.com 经常被重置，只能让云端 runner 去取这次要发布的文件：
 # 文件先上传到临时 CDN，runner 下载后提交回 main，再编 Windows exe 并挂到同版本号的 Release。
-# 版本号唯一来源是仓库根目录的 VERSION 文件；下面的 1.7.4 只用于核对本次要发布的版本。
+# 版本号唯一来源是仓库根目录的 VERSION 文件；下面的 1.7.6 只用于核对本次要发布的版本。
 # 只在这个工作流文件被改动时触发，避免机器人自己的提交造成循环。
 on:
   push:
@@ -19,28 +19,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 下载要发布的页面、版本号、文档、安卓包与脚本
+      - name: 下载 v1.7.6 要发布的页面、版本号、文档、图标、安卓包与脚本
         run: |
           set -euo pipefail
           mkdir -p android/assets
-          curl -fsSL --retry 3 --retry-delay 2 -o index.html "https://aka.doubaocdn.com/s/TjchNRB8Md"
-          curl -fsSL --retry 3 --retry-delay 2 -o README.md "https://aka.doubaocdn.com/s/ysuyKCchII"
-          curl -fsSL --retry 3 --retry-delay 2 -o README.en.md "https://aka.doubaocdn.com/s/SLFczNO3CZ"
-          curl -fsSL --retry 3 --retry-delay 2 -o VERSION "https://aka.doubaocdn.com/s/T5cqlZGLqG"
-          curl -fsSL --retry 3 --retry-delay 2 -o android/assets/index.html "https://aka.doubaocdn.com/s/PFodkH5Gqv"
-          curl -fsSL --retry 3 --retry-delay 2 -o android/build_apk.ps1 "https://aka.doubaocdn.com/s/jcQJua3r8d"
-          curl -fsSL --retry 3 --retry-delay 2 -o windows/build_exe.ps1 "https://aka.doubaocdn.com/s/9PcCGfavq8"
-          curl -fsSL --retry 3 --retry-delay 2 -o windows/AlbumWall.cs "https://aka.doubaocdn.com/s/NfdRSy25SM"
-          curl -fsSL --retry 3 --retry-delay 2 -o android/AlbumWall-1.7.4.apk "https://aka.doubaocdn.com/s/LOTCAfae4V"
-          ls -l index.html README.md README.en.md VERSION android/assets/index.html android/AlbumWall-1.7.4.apk windows/AlbumWall.cs windows/build_exe.ps1 android/build_apk.ps1
+          curl -fsSL --retry 3 --retry-delay 2 -o index.html "https://aka.doubaocdn.com/s/Wn5yUeIwB7"
+          curl -fsSL --retry 3 --retry-delay 2 -o README.md "https://aka.doubaocdn.com/s/xE9i99VObm"
+          curl -fsSL --retry 3 --retry-delay 2 -o README.en.md "https://aka.doubaocdn.com/s/45n3ztMiUW"
+          curl -fsSL --retry 3 --retry-delay 2 -o VERSION "https://aka.doubaocdn.com/s/kK5ndFIOVo"
+          curl -fsSL --retry 3 --retry-delay 2 -o android/assets/index.html "https://aka.doubaocdn.com/s/SuwVmLIGCA"
+          curl -fsSL --retry 3 --retry-delay 2 -o android/build_apk.ps1 "https://aka.doubaocdn.com/s/VarHQGEwiU"
+          curl -fsSL --retry 3 --retry-delay 2 -o windows/build_exe.ps1 "https://aka.doubaocdn.com/s/sK9ULhk1X1"
+          curl -fsSL --retry 3 --retry-delay 2 -o windows/AlbumWall.cs "https://aka.doubaocdn.com/s/xYRN2CV4wD"
+          curl -fsSL --retry 3 --retry-delay 2 -o android/AlbumWall-1.7.6.apk "https://aka.doubaocdn.com/s/gd8aVKV6K5"
+          curl -fsSL --retry 3 --retry-delay 2 -o windows/app.ico "https://aka.doubaocdn.com/s/ImGifvT1ZW"
+          ls -l index.html README.md README.en.md VERSION android/assets/index.html android/AlbumWall-1.7.6.apk windows/app.ico windows/AlbumWall.cs windows/build_exe.ps1 android/build_apk.ps1
           ver=$(tr -d '\r\n' < VERSION)
           echo "VERSION=$ver"
-          test "$ver" = "1.7.4"
+          test "$ver" = "1.7.6"
           test "$(stat -c%s index.html)" -gt 80000
+          test "$(stat -c%s windows/app.ico)" -gt 100000
           grep -q 'function fitHero' index.html
           grep -q 'ln.tl' index.html
           grep -q '?aw=1' index.html
           grep -q 'fullEl' index.html
+          grep -q 'coverRetryUrl' android/assets/index.html
+          grep -q 'coverAdopt' android/assets/index.html
           grep -q 'measureRail' android/assets/index.html
           grep -q 'CloseOldWindows' windows/AlbumWall.cs
           grep -q '" --start-maximized"' windows/AlbumWall.cs
@@ -48,9 +52,11 @@ jobs:
           ! grep -qE "^\s*\\\$ver\s*=\s*'1\." windows/build_exe.ps1
           grep -q 'VERSION' android/build_apk.ps1
           grep -q 'versionCode' android/build_apk.ps1
-          test "$(stat -c%s android/AlbumWall-1.7.4.apk)" -gt 300000
-          echo "C4B6B834CDB1156EB7096C94FE3B4C066E235B45CDAF1710CF15849F16FD7E22  android/AlbumWall-1.7.4.apk" | sha256sum -c -
-          unzip -l android/AlbumWall-1.7.4.apk | grep -q 'assets/index.html'
+          test "$(stat -c%s android/AlbumWall-1.7.6.apk)" -gt 300000
+          echo "3BA57F45152B531CC45D97D46C2A491D  index.html" | md5sum -c -
+          echo "F98159744556B4A56389D1A62E204AC2  android/assets/index.html" | md5sum -c -
+          echo "960C2B86C08A04E777CF601F9D28A46BB3E0322AEB3CAF6DA782C15206BDD70B  android/AlbumWall-1.7.6.apk" | sha256sum -c -
+          unzip -l android/AlbumWall-1.7.6.apk | grep -q 'assets/index.html'
           md5sum index.html android/assets/index.html
 
       - name: 提交到 main
@@ -58,35 +64,43 @@ jobs:
           set -e
           git config user.name "album-wall-bot"
           git config user.email "bot@users.noreply.github.com"
-          git rm -q --ignore-unmatch windows/AlbumWall-1.7.2.exe windows/AlbumWall-1.7.1.exe windows/AlbumWall-1.7.0.exe android/AlbumWall-1.7.2.apk android/AlbumWall-1.6.0.apk || true
-          git add index.html README.md README.en.md VERSION android/assets/index.html android/AlbumWall-1.7.4.apk android/build_apk.ps1 windows/build_exe.ps1 windows/AlbumWall.cs
-          if git diff --cached --quiet; then echo '没有变化'; else git commit -m "v1.7.4：修 exe 全屏 F/Esc 退不出，版本号单源 VERSION [skip ci]"; git push; fi
+          git rm -q --ignore-unmatch windows/AlbumWall-1.7.4.exe windows/AlbumWall-1.7.3.exe windows/AlbumWall-1.7.2.exe windows/AlbumWall-1.7.0.exe android/AlbumWall-1.7.4.apk android/AlbumWall-1.7.2.apk android/AlbumWall-1.6.0.apk || true
+          git add index.html README.md README.en.md VERSION android/assets/index.html android/AlbumWall-1.7.6.apk android/build_apk.ps1 windows/build_exe.ps1 windows/AlbumWall.cs windows/app.ico
+          if git diff --cached --quiet; then echo '没有变化'; else git commit -m "v1.7.6：修复安卓播放页封面变蓝色占位图，三端同号 [skip ci]"; git push; fi
           git log --oneline -2
 
   build:
     needs: sync
     runs-on: windows-latest
     steps:
-      # push 事件下 checkout 默认回到触发的那次提交，必须显式取 main 才能拿到刚提交的新页面
+      # push 事件下 checkout 默认回到触发的那次提交，必须显式取 main 才能拿到刚提交的新版本
       - uses: actions/checkout@v4
         with:
           ref: main
 
-      - name: 确认拿到的就是新页面、新启动器与 VERSION 单源
+      - name: 确认拿到的就是新页面、新图标、新启动器与 VERSION 单源
         shell: pwsh
         run: |
           $ver = (Get-Content VERSION -Raw).Trim()
           Write-Host "VERSION = $ver"
-          if ($ver -ne '1.7.4') { throw "VERSION 不是 1.7.4：$ver" }
+          if ($ver -ne '1.7.6') { throw "VERSION 不是 1.7.6：$ver" }
           foreach ($k in @('aw_dur_v1','albumKey','function fitHero','ln.tl','?aw=1','fullEl')) {
             if (-not (Select-String -Path index.html -SimpleMatch $k -Quiet)) { throw "页面缺少 $k，不是新版" }
           }
-          if (-not (Select-String -Path android/assets/index.html -SimpleMatch 'ln.tl' -Quiet)) { throw "安卓页面缺少 ln.tl，不是新版" }
+          foreach ($k in @('bindCoverImg','coverRetryUrl','coverAdopt','coverGenerated')) {
+            if (-not (Select-String -Path android/assets/index.html -SimpleMatch $k -Quiet)) { throw "安卓页面缺少 $k，不是新版" }
+          }
           if (-not (Select-String -Path windows/AlbumWall.cs -SimpleMatch 'CloseOldWindows' -Quiet)) { throw "启动器缺少 CloseOldWindows" }
           if (-not (Select-String -Path windows/AlbumWall.cs -SimpleMatch '" --start-maximized"' -Quiet)) { throw "启动器未切到 --start-maximized" }
           if (Select-String -Path windows/build_exe.ps1 -Pattern '^\s*\$ver\s*=\s*''1\.' -Quiet) { throw "build_exe.ps1 里仍写死版本号" }
           if (-not (Select-String -Path windows/build_exe.ps1 -SimpleMatch 'VERSION' -Quiet)) { throw "build_exe.ps1 未读取 VERSION" }
-          Write-Host "page md5 = $((Get-FileHash index.html -Algorithm MD5).Hash)"
+          if ((Get-Item windows/app.ico).Length -lt 100000) { throw "windows/app.ico 不是新版多尺寸图标" }
+          $md5 = (Get-FileHash index.html -Algorithm MD5).Hash
+          Write-Host "page md5 = $md5"
+          if ($md5 -ne '3BA57F45152B531CC45D97D46C2A491D') { throw "index.html md5 不符：$md5" }
+          $amd5 = (Get-FileHash android/assets/index.html -Algorithm MD5).Hash
+          Write-Host "android page md5 = $amd5"
+          if ($amd5 -ne 'F98159744556B4A56389D1A62E204AC2') { throw "android/assets/index.html md5 不符：$amd5" }
 
       - name: 编译 Windows 单文件 exe
         shell: pwsh
@@ -112,25 +126,25 @@ jobs:
           $apk = "android/AlbumWall-$ver.apk"
           if (-not (Test-Path $exe)) { throw "没有产物 $exe" }
           if (-not (Test-Path $apk)) { throw "没有产物 $apk" }
-          if (-not (Test-Path "$exe") -or (Get-Item $exe).Length -lt 30000) { throw "exe 产物异常" }
+          if ((Get-Item $exe).Length -lt 30000) { throw "exe 产物异常" }
           $lines = @(
-            'v1.7.4：三端同号发布（Windows exe + 网页版 + 安卓 APK），修复 exe 按 F / Esc 退不出全屏。',
+            'v1.7.6：三端同号发布（Windows exe + 网页版 + 安卓 APK），修复安卓播放页把真实封面显示成蓝色占位图。',
             '',
-            '1. 原因：exe 原来用 --start-fullscreen 打开浏览器 app 窗口，这是浏览器级全屏，页面 JS 退不掉，按 Esc 只会反复弹“按住 Esc 退出全屏”；旧窗口还开着时再启动新 exe，新参数也会被旧进程吞掉。',
-            '2. 启动器：先结束只属于专辑墙专属配置目录的旧浏览器主进程（不碰日常浏览器），再以 --start-maximized 和 ?aw=1 启动新实例。',
-            '3. 页面：第一次点击或按键用 Fullscreen API 进入真正的全屏；F 在全屏与窗口间切换；Esc 优先退出全屏（全屏下第一次 Esc 不会误关播放页，退出后再按 Esc 才关播放页）；退出全屏回到最大化窗口，不会自动重新全屏。',
-            '4. 版本号单源：仓库根目录 VERSION 为唯一来源（1.7.4），两个打包脚本、APK 清单（versionCode 10704）与发布流程都引用它；安卓页面本轮无改动，按三端同号规则重新打包。',
+            '1. 原因：首页、专辑列表、播放页同时对同一专辑请求封面，旧页面让多个 img 共用专辑级候选索引，失败时互相抢占，后到者直接生成蓝色占位图写回专辑；原生端整张专辑只登记第一首歌的封面 token，第一首无内嵌图时无法回退，读取异常还被永久缓存为无封面。',
+            '2. 安卓页面：每张图独立维护候选、请求代号与重试次数；同一候选失败先原图重试一次，再换同专辑下一首曲目；所有候选都失败才生成占位图并同步同专辑视图，真实封面加载成功后撤销占位回退。',
+            '3. 安卓原生：扫描与缓存恢复改为每首歌各自登记封面 token，封面读取加并发锁，并区分“确实无内嵌封面（才负缓存）”与“读取异常（不缓存，下次可重试）”。',
+            '4. 三端同号：VERSION 为 1.7.6，Windows exe、网页版与安卓 APK 一起重新打包；网页界面未改动，exe 仅随版本号重建并带新图标。',
             '',
-            '验证：真实 Edge 窗口实测点击进全屏、F 退出再进入、Esc 退出；全屏事件逻辑 15 项 + 桌面回归 38 项全部通过；exe 与 APK 内嵌页面均核对与仓库源一致。',
+            '验证：封面回归 18 项、安卓既有回归 42 项、桌面回归 38 项全部通过；APK 内嵌页面与仓库 android/assets/index.html 一致（md5 F98159744556B4A56389D1A62E204AC2），versionCode 10706 / versionName 1.7.6。',
             '',
-            '文件：AlbumWall-1.7.4.exe、AlbumWall-1.7.4.apk；网页版见仓库 index.html 或 https://quu-hqy.github.io/album-wall/'
+            '文件：AlbumWall-1.7.6.exe、AlbumWall-1.7.6.apk；网页版见仓库 index.html 或 https://quu-hqy.github.io/album-wall/'
           )
           $notes = ($lines -join "`n")
           Set-Content -Path notes.md -Value $notes -Encoding utf8 -NoNewline
           gh release view "v$ver" *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload "v$ver" $exe $apk --clobber
-            gh release edit "v$ver" --notes-file notes.md --title "v$ver · exe 全屏可按 F / Esc 正常退出"
+            gh release edit "v$ver" --notes-file notes.md --title "v$ver · 安卓封面修复与三端同号"
           } else {
-            gh release create "v$ver" $exe $apk --target main --title "v$ver · exe 全屏可按 F / Esc 正常退出" --notes-file notes.md
+            gh release create "v$ver" $exe $apk --target main --title "v$ver · 安卓封面修复与三端同号" --notes-file notes.md
           }
